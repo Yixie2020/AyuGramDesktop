@@ -1665,6 +1665,8 @@ public:
 	rpl::producer<> failed() const;
 	rpl::producer<> ready() const;
 	rpl::producer<Available> available() const;
+	[[nodiscard]] Available announced() const;
+	[[nodiscard]] rpl::producer<Available> availableValue() const;
 
 	void start(bool forceWait);
 	void stop();
@@ -1718,6 +1720,7 @@ private:
 	rpl::event_stream<> _failed;
 	rpl::event_stream<> _ready;
 	rpl::event_stream<Available> _available;
+	Available _announced;
 	Implementation _httpImplementation;
 	Implementation _mtpImplementation;
 	Implementation _flatpakImplementation;
@@ -1775,6 +1778,18 @@ rpl::producer<> Updater::ready() const {
 
 rpl::producer<Available> Updater::available() const {
 	return _available.events();
+}
+
+Available Updater::announced() const {
+	return _announced;
+}
+
+rpl::producer<Available> Updater::availableValue() const {
+	return rpl::single(
+		_announced
+	) | rpl::filter([](const Available &info) {
+		return !info.url.isEmpty();
+	}) | rpl::then(_available.events());
 }
 
 void Updater::check() {
@@ -2017,8 +2032,10 @@ bool Updater::tryLoaders() {
 			loader->start();
 		} else if (!which.availableInfo.url.isEmpty()) {
 			auto info = which.availableInfo;
+			_announced = info;
 			_available.fire(std::move(info));
 		} else {
+			_announced = Available();
 			_isLatest.fire({});
 		}
 	};
@@ -2105,6 +2122,14 @@ rpl::producer<> UpdateChecker::ready() const {
 
 rpl::producer<UpdateChecker::Available> UpdateChecker::available() const {
 	return _updater->available();
+}
+
+UpdateChecker::Available UpdateChecker::announced() const {
+	return _updater->announced();
+}
+
+rpl::producer<UpdateChecker::Available> UpdateChecker::availableValue() const {
+	return _updater->availableValue();
 }
 
 void UpdateChecker::start(bool forceWait) {

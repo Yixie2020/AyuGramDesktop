@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/click_handler_types.h"
 #include "core/shortcuts.h"
 #include "core/update_checker.h"
+#include "settings/sections/settings_advanced.h"
 #include "data/components/recent_peers.h"
 #include "data/components/sponsored_messages.h"
 #include "data/data_changes.h"
@@ -552,7 +553,8 @@ Widget::Widget(
 			rpl::single(rpl::empty),
 			checker.isLatest(),
 			checker.failed(),
-			checker.ready()
+			checker.ready(),
+			checker.available() | rpl::to_empty
 		) | rpl::on_next([=] {
 			checkUpdateStatus();
 		}, lifetime());
@@ -2674,7 +2676,9 @@ void Widget::checkUpdateStatus() {
 	}
 
 	using Checker = Core::UpdateChecker;
-	if (Checker().state() == Checker::State::Ready) {
+	const auto checker = Checker();
+	if (checker.state() == Checker::State::Ready
+		|| !checker.announced().url.isEmpty()) {
 		if (_updateTelegram) {
 			return;
 		}
@@ -2686,9 +2690,13 @@ void Widget::checkUpdateStatus() {
 			st::dialogsInstallUpdateOver,
 			true);
 		_updateTelegram->show();
-		_updateTelegram->setClickedCallback([] {
-			Core::checkReadyUpdate();
-			Core::Restart();
+		_updateTelegram->setClickedCallback([=] {
+			if (Checker().state() == Checker::State::Ready) {
+				Core::checkReadyUpdate();
+				Core::Restart();
+			} else {
+				controller()->showSettings(Settings::AdvancedId());
+			}
 		});
 		if (_connecting) {
 			_connecting->raise();

@@ -45,6 +45,9 @@ public:
 	rpl::producer<> failed() const;
 	rpl::producer<> ready() const;
 	rpl::producer<Available> available() const;
+	// AyuGram: replays the last announced release to late subscribers.
+	[[nodiscard]] Available announced() const;
+	[[nodiscard]] rpl::producer<Available> availableValue() const;
 
 	void start(bool forceWait = false);
 	void stop();

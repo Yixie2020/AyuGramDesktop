@@ -1338,7 +1338,7 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 			}
 			Core::Restart();
 		});
-		checker.available() | rpl::on_next([=](Core::UpdateChecker::Available info) {
+		checker.availableValue() | rpl::on_next([=](Core::UpdateChecker::Available info) {
 			SetupAyuAssetInstall(info, options, texts, downloading, update);
 		}, options->lifetime());
 	}
@@ -1631,7 +1631,7 @@ void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 		SubscribeToUpdateChecker(checker, options, texts, downloading, update);
 		SetDefaultStatus(checker, texts, downloading, update, version);
 
-		checker.available() | rpl::on_next([=](Core::UpdateChecker::Available info) {
+		checker.availableValue() | rpl::on_next([=](Core::UpdateChecker::Available info) {
 			SetupAyuAssetInstall(info, options, texts, downloading, update);
 		}, options->lifetime());
 
