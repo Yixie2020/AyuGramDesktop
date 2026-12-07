@@ -521,6 +521,7 @@ bool MainWindow::hideNoQuit() {
 	if (workMode == Mode::TrayOnly || workMode == Mode::WindowAndTray) {
 		if (minimizeToTray()) {
 			if (const auto controller = sessionController()) {
+				controller->closeNews();
 				controller->clearSectionStack();
 			}
 			return true;
@@ -540,6 +541,7 @@ bool MainWindow::hideNoQuit() {
 	controller().updateIsActiveBlur();
 	updateGlobalMenu();
 	if (const auto controller = sessionController()) {
+		controller->closeNews();
 		controller->clearSectionStack();
 	}
 	return true;
@@ -994,15 +996,14 @@ void MainWindow::updateTitle() {
 		? TitleFromSeparateSharedMedia(settings, session->windowId())
 		: QString();
 	if (!separateSharedMediaTitle.isEmpty()) {
-		setTitle(separateSharedMediaTitle + suffix);
+		setDialogTitle(separateSharedMediaTitle + suffix, nullptr);
 		return;
 	}
-	const auto key = (session && !settings.hideChatName)
-		? session->activeChatCurrent()
-		: Dialogs::Key();
+	const auto key = session ? session->activeChatCurrent() : Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
-	if (!thread) {
-		setTitle((user.isEmpty() ? u"AyuGram"_q : user) + added + suffix);
+	if (!thread || settings.hideChatName) {
+		const auto title = user.isEmpty() ? u"AyuGram"_q : user;
+		setDialogTitle(title + added + suffix, thread);
 		return;
 	}
 	const auto history = thread->owningHistory();
@@ -1022,7 +1023,11 @@ void MainWindow::updateTitle() {
 		: !added.isEmpty()
 		? u" \u2013"_q
 		: QString();
-	setTitle(primary + middle + added + suffix);
+	setDialogTitle(primary + middle + added + suffix, thread);
+}
+
+void MainWindow::setDialogTitle(const QString &text, Data::Thread *) {
+	setTitle(text);
 }
 
 QRect MainWindow::computeDesktopRect() const {

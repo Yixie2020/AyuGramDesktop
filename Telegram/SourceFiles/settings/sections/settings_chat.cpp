@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_main.h"
 #include "settings/sections/settings_privacy_security.h"
 #include "settings/sections/settings_shortcuts.h"
+#include "settings/sections/settings_silent_send.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
 #include "storage/localstorage.h"
@@ -56,6 +57,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/toast/toast.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
+#include "ui/widgets/menu/menu_item_base.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/color_editor.h"
@@ -237,7 +239,7 @@ Ui::RpWidget *ColorsPalette::Button::widget() const {
 
 void ColorsPalette::Button::paint() {
 	auto p = QPainter(&_widget);
-	PainterHighQualityEnabler hq(p);
+	auto hq = PainterHighQualityEnabler(p);
 
 	if (_colors.size() == 1) {
 		PaintRoundColorButton(
@@ -522,7 +524,7 @@ void BackgroundRow::paintEvent(QPaintEvent *e) {
 		p.setBrush(st::radialBg);
 
 		{
-			PainterHighQualityEnabler hq(p);
+			auto hq = PainterHighQualityEnabler(p);
 			p.drawEllipse(inner);
 		}
 
@@ -656,7 +658,7 @@ void BackgroundRow::updateImage() {
 			return result;
 		}
 		auto p = QPainter(&result);
-		PainterHighQualityEnabler hq(p);
+		auto hq = PainterHighQualityEnabler(p);
 		const auto w = prepared.width();
 		const auto h = prepared.height();
 		const auto s = std::min(w, h);
@@ -1057,7 +1059,6 @@ void BuildSensitiveContentSection(SectionBuilder &builder) {
 
 void BuildArchiveSection(SectionBuilder &builder) {
 	const auto controller = builder.controller();
-	const auto showOther = builder.showOther();
 	const auto session = builder.session();
 
 	builder.addSkip();
@@ -1555,7 +1556,7 @@ void SetupMessages(
 				value,
 				text,
 				st::settingsSendType),
-			st::settingsSendTypePadding);
+			st::settingsSendKeyPadding);
 	};
 	const auto sendEnter = addSend(
 		SendByType::Enter,
@@ -1566,11 +1567,21 @@ void SetupMessages(
 			{ .radius = st::boxRadius },
 		} });
 	}
-	addSend(
+	const auto sendModified = addSend(
 		SendByType::CtrlEnter,
 		(Platform::IsMac()
 			? tr::lng_settings_send_cmdenter(tr::now)
 			: tr::lng_settings_send_ctrlenter(tr::now)));
+
+	SetupSilentSendToggle(
+		inner,
+		sendEnter,
+		sendModified,
+		Core::App().settings().sendSilentByDefault(),
+		[](bool silent) {
+			Core::App().settings().setSendSilentByDefault(silent);
+			Core::App().saveSettingsDelayed();
+		});
 
 	groupSend->setChangedCallback([=](SendByType value) {
 		Core::App().settings().setSendSubmitWay(value);
