@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_media_types.h"
+#include "ayu/ayu_settings.h"
 
 #include "api/api_sending.h"
 #include "api/api_transcribes.h"
@@ -1104,7 +1105,8 @@ MediaFile::MediaFile(
 , _spoiler(args.spoiler) {
 	parent->history()->owner().registerDocumentItem(_document, parent);
 
-	if (_ttlSeconds) {
+	// AyuGram: keep view-once files saveable while deleted messages are kept.
+	if (_ttlSeconds && !AyuSettings::getInstance().saveDeletedMessages()) {
 		_document->setForbidsFileSave();
 	}
 
