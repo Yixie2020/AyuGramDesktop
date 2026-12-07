@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_separate_id.h"
 #include "window/window_session_controller.h"
 
+#include "styles/style_ayu_icons.h"
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
@@ -45,7 +46,21 @@ public:
 		int y,
 		int outerWidth) override;
 
+	// AyuGram: marks contacts that follow you back.
+	QSize rightActionSize() const override;
+	QMargins rightActionMargins() const override;
+	bool rightActionDisabled() const override;
+	void rightActionPaint(
+		Painter &p,
+		int x,
+		int y,
+		int outerWidth,
+		bool selected,
+		bool actionSelected) override;
+
 private:
+	[[nodiscard]] bool isMutualContact() const;
+
 	const Fn<bool()> _selecting;
 	Ui::RoundCheckbox _check;
 
@@ -80,6 +95,51 @@ void SelectableContactRow::paintUserpicOverlay(
 		+ st.checkbox.selectWidth
 		- st::defaultPeerListCheck.size;
 	_check.paint(p, x + shift, y + shift, outerWidth);
+}
+
+bool SelectableContactRow::isMutualContact() const {
+	const auto user = peer()->asUser();
+	return user && (user->flags() & UserDataFlag::MutualContact);
+}
+
+QSize SelectableContactRow::rightActionSize() const {
+	return isMutualContact()
+		? QSize(
+			st::ayuContactsMutualIcon.width(),
+			st::ayuContactsMutualIcon.height())
+		: QSize();
+}
+
+QMargins SelectableContactRow::rightActionMargins() const {
+	const auto size = rightActionSize();
+	if (size.isEmpty()) {
+		return QMargins();
+	}
+	const auto right = st::contactsWithStories.item.photoPosition.x();
+	return QMargins(
+		right,
+		(st::contactsWithStories.item.height - size.height()) / 2,
+		right,
+		0);
+}
+
+bool SelectableContactRow::rightActionDisabled() const {
+	return true;
+}
+
+void SelectableContactRow::rightActionPaint(
+		Painter &p,
+		int x,
+		int y,
+		int outerWidth,
+		bool selected,
+		bool actionSelected) {
+	if (!isMutualContact()) {
+		return;
+	}
+	(selected
+		? st::ayuContactsMutualIconOver
+		: st::ayuContactsMutualIcon).paint(p, x, y, outerWidth);
 }
 
 class ContactsListController final
