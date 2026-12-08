@@ -152,5 +152,8 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: AyuGram-Windows-x64
-        path: TBuild\AyuGramDesktop\out\AyuGram.exe
+        path: |
+          TBuild\AyuGramDesktop\out\AyuGram.exe
+          TBuild\AyuGramDesktop\out\modules\x64\TelegramWidgetHelper.exe
+        if-no-files-found: error
         retention-days: 7
