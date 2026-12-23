@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/object_ptr.h"
 #include "settings/settings_common.h"
 #include "settings/settings_type.h"
+#include "lang/lang_keys.h"
 
 #include <variant>
 #include <vector>
@@ -52,6 +53,7 @@ struct phrase;
 
 namespace Settings::Builder {
 
+class BuildHelper;
 class SectionBuilder;
 
 enum class SearchEntryCheckIcon {
@@ -74,14 +76,6 @@ struct SearchEntry {
 	}
 };
 
-using SearchEntriesIndexer = Fn<std::vector<SearchEntry>(
-	not_null<::Main::Session*> session)>;
-
-struct SearchIndexerEntry {
-	Type sectionId;
-	SearchEntriesIndexer indexer;
-};
-
 using SectionTitle = std::variant<
 	not_null<const tr::phrase<>*>,
 	QString>;
@@ -99,7 +93,7 @@ public:
 
 	void add(
 		not_null<const SectionMeta*> meta,
-		SearchEntriesIndexer indexer);
+		not_null<const BuildHelper*> builder);
 
 	[[nodiscard]] std::vector<SearchEntry> collectAll(
 		not_null<::Main::Session*> session) const;
@@ -108,10 +102,16 @@ public:
 	[[nodiscard]] QString sectionPath(
 		Type sectionId,
 		bool parentsOnly = false) const;
+	[[nodiscard]] const BuildHelper *builder(
+		const AbstractSectionFactory *section) const;
 
 private:
-	std::vector<SearchIndexerEntry> _indexers;
+	std::vector<not_null<const BuildHelper*>> _indexers;
 	base::flat_map<Type, const SectionMeta*> _sections;
+	using Builders = base::flat_map<
+		const AbstractSectionFactory*,
+		const BuildHelper*>;
+	Builders _builders;
 
 };
 
@@ -120,10 +120,26 @@ class BuildHelper {
 public:
 	BuildHelper(SectionMeta &&meta, FnMut<void(SectionBuilder&)> method);
 
+	[[nodiscard]] static SectionBuildMethod Build(
+		Fn<void(SectionBuilder&)> method);
+
 	const SectionBuildMethod build;
 
+	[[nodiscard]] QString title() const;
 	[[nodiscard]] std::vector<SearchEntry> index(
 		not_null<::Main::Session*> session) const;
+	[[nodiscard]] PreviewRow buildPreview(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller,
+		const QString &controlId,
+		Fn<void(Type)> showOther) const;
+	[[nodiscard]] static PreviewRow BuildPreview(
+		not_null<Ui::VerticalLayout*> container,
+		not_null<Window::SessionController*> controller,
+		const QString &controlId,
+		QString sectionTitle,
+		Fn<void(Type)> showOther,
+		FnMut<void(SectionBuilder&)> method);
 
 private:
 	const SectionMeta _meta;
@@ -137,6 +153,12 @@ struct WidgetContext {
 	Fn<void(Type)> showOther;
 	Fn<bool()> isPaused;
 	HighlightRegistry *highlights = nullptr;
+	rpl::producer<> showFinished = nullptr;
+	[[nodiscard]] QStringView previewControlId() const {
+		return highlights
+			? QStringView(highlights->controlId)
+			: QStringView();
+	}
 };
 
 struct SearchContext {
@@ -253,6 +275,7 @@ public:
 		QStringList altIds;
 		rpl::producer<QString> title;
 		QStringList keywords;
+		IconDescriptor icon;
 	};
 	void addSubsectionTitle(SubsectionTitleArgs &&args);
 	void addSubsectionTitle(rpl::producer<QString> text);
@@ -262,17 +285,14 @@ public:
 	void addSkip(int height);
 
 	[[nodiscard]] Ui::VerticalLayout *container() const;
+	[[nodiscard]] bool needsControlData(QStringView id) const;
 	[[nodiscard]] Window::SessionController *controller() const;
 	[[nodiscard]] not_null<::Main::Session*> session() const;
 	[[nodiscard]] Fn<void(Type)> showOther() const;
+	[[nodiscard]] rpl::producer<> showFinishes() const;
 	[[nodiscard]] HighlightRegistry *highlights() const;
 
 private:
-	void registerHighlight(
-		QString id,
-		QWidget *widget,
-		HighlightArgs &&args);
-
 	BuildContext _context;
 
 };
