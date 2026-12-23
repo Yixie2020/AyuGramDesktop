@@ -80,6 +80,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/features/forward/ayu_forward.h"
+#include "ayu/utils/qt_key_modifiers_extended.h"
+
 
 namespace {
 constexpr auto kStoryRepostLottieStartDelay = crl::time(450);
@@ -276,6 +278,7 @@ ShareBox::ShareBox(QWidget*, Descriptor &&descriptor)
 	? std::move(_descriptor.copyLinkText)
 	: tr::lng_share_copy_link())
 , _searchTimer([=] { searchByUsername(); }) {
+	_forwardOptions.dropNames = _descriptor.forwardOptions.dropNames;
 	if (_bottomWidget) {
 		_bottomWidget->setParent(this);
 		_bottomWidget->resizeToWidth(st::boxWideWidth);
@@ -2151,36 +2154,33 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 			&& history->session().premium();
 
 		// AyuGram-changed
-		const auto dismiss = [=]
-		{
+		const auto dismiss = [=] {
 			if (show->valid()) {
 				show->hideLayer();
 			}
 		};
 
+		const auto ayuActions = [&] {
+			auto actions = std::vector<Api::SendAction>();
+			actions.reserve(result.size());
+			for (const auto thread : result) {
+				actions.push_back(Api::SendAction(thread, options));
+			}
+			return actions;
+		};
 		if (AyuForward::isFullAyuForwardNeeded(items.front())) {
-			crl::async([=]{
-				for (const auto thread : result) {
-					AyuForward::forwardMessages(
-					&history->owner().session(),
-					Api::SendAction(thread, options),
-					false,
-					Data::ResolvedForwardDraft(items, forwardOptions));
-				}
-			});
+			AyuForward::forwardMessages(
+				&history->owner().session(),
+				ayuActions(),
+				Data::ResolvedForwardDraft(items, forwardOptions));
 
 			dismiss();
 			return;
 		} else if (AyuForward::isAyuForwardNeeded(items)) {
-			crl::async([=]
-			{
-				for (const auto thread : result) {
-					AyuForward::intelligentForward(
-						&history->owner().session(),
-						Api::SendAction(thread, options),
-						Data::ResolvedForwardDraft(items, forwardOptions));
-				}
-			});
+			AyuForward::intelligentForward(
+				&history->owner().session(),
+				ayuActions(),
+				Data::ResolvedForwardDraft(items, forwardOptions));
 
 			dismiss();
 			return;
@@ -2482,6 +2482,7 @@ void FastShareMessage(
 			.captionsCount = ItemsForwardCaptionsCount(items),
 			.show = !hasOnlyForcedForwardedInfo
 				&& canShowRichForwardOptions,
+			.dropNames = base::IsExtendedContextMenuModifierPressed(),
 		},
 		.moneyRestrictionError = ShareMessageMoneyRestrictionError(),
 	};

@@ -26,21 +26,6 @@ namespace {
 
 constexpr auto kFadeStart = 0.6;
 
-[[nodiscard]] rpl::producer<DocumentData*> ProfileMusicValue(
-		not_null<UserData*> user) {
-	const auto savedMusic = &user->owner().savedMusic();
-	const auto peerId = user->id;
-	return rpl::single(
-		peerId
-	) | rpl::then(
-		savedMusic->changed() | rpl::filter(rpl::mappers::_1 == peerId)
-	) | rpl::map([=]() -> DocumentData* {
-		const auto &list = savedMusic->list(peerId);
-		const auto media = list.empty() ? nullptr : list.front()->media();
-		return media ? media->document() : nullptr;
-	}) | rpl::distinct_until_changed();
-}
-
 } // namespace
 
 PillsRow::PillsRow(
@@ -73,17 +58,6 @@ PillsRow::PillsRow(
 		edgeColor
 	) | rpl::on_next([=](std::optional<QColor> color) {
 		music->setOverrideBg(color);
-	}, _lifetime);
-
-	ProfileMusicValue(
-		user
-	) | rpl::on_next([=](DocumentData *document) {
-		if (document) {
-			music->updateData({ Ui::Text::FormatSongNameFor(document) });
-			music->show();
-		} else {
-			music->hide();
-		}
 	}, _lifetime);
 
 	// Without the action buttons the row fits the gap below the status.

@@ -822,6 +822,22 @@ void History::destroyMessagesBySublist(not_null<PeerData*> sublistPeer) {
 	}
 }
 
+void History::destroyDeletedMessages(MsgId topicRootId) {
+	auto toDestroy = std::vector<not_null<HistoryItem*>>();
+	for (const auto &message : _items) {
+		if (message->isDeleted()
+			&& (!topicRootId || message->topicRootId() == topicRootId)) {
+			toDestroy.push_back(message.get());
+		}
+	}
+	if (!toDestroy.empty()) {
+		owner().notifyItemsAboutToBeDestroyed(toDestroy);
+	}
+	for (const auto &item : toDestroy) {
+		item->destroy();
+	}
+}
+
 void History::unpinMessagesFor(MsgId topicRootId, PeerId monoforumPeerId) {
 	if (topicRootId) {
 		session().storage().remove(
@@ -2906,7 +2922,9 @@ Dialogs::UnreadState History::computeUnreadState() const {
 	result.mentions = unreadMentions().has() ? 1 : 0;
 	const auto peer = this->peer.get();
 	const auto &settings = AyuSettings::getInstance();
-	const auto hideReactions = (peer->isChannel() && !peer->isMegagroup() && !settings.showChannelReactions())
+	const auto hideReactions = (peer->isChannel()
+			&& !peer->isMegagroup()
+			&& !settings.showChannelReactions())
 		|| (peer->isMegagroup() && !settings.showGroupReactions())
 		|| (peer->isUser() && !settings.showPrivateChatReactions());
 	result.reactions = hideReactions ? 0 : (unreadReactions().has() ? 1 : 0);

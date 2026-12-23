@@ -120,8 +120,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/ayu_worker.h"
-#include "ayu/utils/telegram_helpers.h"
 #include "ayu/features/forward/ayu_forward.h"
+#include "ayu/utils/telegram_helpers.h"
 
 
 namespace {
@@ -575,10 +575,12 @@ void ApiWrap::toggleHistoryArchived(
 			const auto &settings = AyuSettings::getInstance();
 			if (settings.hideAllChatsFolder()) {
 				if (const auto window = Core::App().activeWindow()) {
-					if (const auto controller = window->sessionController()) {
+					const auto controller = window->sessionController();
+					if (controller && &controller->session() == _session) {
 						const auto filters = &_session->data().chatsFilters();
-						const auto lookup_id = filters->lookupId(controller->session().premium() ? 0 : 1);
-						controller->setActiveChatsFilter(lookup_id);
+						const auto lookupId = filters->lookupId(
+							_session->premium() ? 0 : 1);
+						controller->setActiveChatsFilter(lookupId);
 					}
 				}
 			} else {
@@ -1541,7 +1543,9 @@ void ApiWrap::markContentsRead(
 		QVector<MTPint>>();
 	markedIds.reserve(items.size());
 	for (const auto &item : items) {
-		const auto passthrough = (item->isUnreadMention() || item->hasUnreadReaction()) && !item->isUnreadMedia();
+		const auto passthrough = (item->isUnreadMention()
+				|| item->hasUnreadReaction())
+			&& !item->isUnreadMedia();
 		const auto keepUnread = settings.saveDeletedMessages()
 			&& item->isIncomingUnreadMedia()
 			&& item->media()->ttlSeconds();
@@ -1577,7 +1581,9 @@ void ApiWrap::markContentsRead(
 }
 
 void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
-	const auto passthrough = (item->isUnreadMention() || item->hasUnreadReaction()) && !item->isUnreadMedia();
+	const auto passthrough = (item->isUnreadMention()
+			|| item->hasUnreadReaction())
+		&& !item->isUnreadMedia();
 	const auto keepUnread = AyuSettings::getInstance().saveDeletedMessages()
 		&& item->isIncomingUnreadMedia()
 		&& item->media()->ttlSeconds();
@@ -2077,14 +2083,14 @@ void ApiWrap::joinChannel(
 
 		_channelAmInRequests.emplace(channel, requestId);
 
-		using Flag = ChannelDataFlag;
 		if (!news) {
+			using Flag = ChannelDataFlag;
 			chatParticipants().loadSimilarPeers(channel);
-		}
 
-		const auto &settings = AyuSettings::getInstance();
-		if (!news && !settings.collapseSimilarChannels()) {
-			channel->setFlags(channel->flags() | Flag::SimilarExpanded);
+			const auto &settings = AyuSettings::getInstance();
+			if (!settings.collapseSimilarChannels()) {
+				channel->setFlags(channel->flags() | Flag::SimilarExpanded);
+			}
 		}
 	}
 }
@@ -4102,19 +4108,17 @@ FullMsgId ApiWrap::forwardMessages(
 		Fn<void(const MessageIdsList&)> sentCallback) {
 	Expects(!draft.items.empty());
 
-	const auto fullAyuForward = AyuForward::isFullAyuForwardNeeded(draft.items.front());
-	if (fullAyuForward) {
-		crl::async([=] {
-			AyuForward::forwardMessages(_session, action, false, draft);
-		});
+	if (AyuForward::isFullAyuForwardNeeded(draft.items.front())) {
+		AyuForward::forwardMessages(_session, { action }, draft);
+		if (sentCallback) {
+			sentCallback({});
+		}
 		return {};
-	}
-
-	const auto ayuIntelligentForwardNeeded = AyuForward::isAyuForwardNeeded(draft.items);
-	if (ayuIntelligentForwardNeeded) {
-		crl::async([=] {
-			AyuForward::intelligentForward(_session, action, draft);
-		});
+	} else if (AyuForward::isAyuForwardNeeded(draft.items)) {
+		AyuForward::intelligentForward(_session, { action }, draft);
+		if (sentCallback) {
+			sentCallback({});
+		}
 		return {};
 	}
 
@@ -4618,6 +4622,9 @@ void ApiWrap::sendFiles(
 		ChatRestriction::SendGifs);
 	if (album) {
 		album->options = to.options;
+		if (!to.options.welcomeTemplate) {
+			prependAlbumPseudoReply(action.history, list, action.replyTo);
+		}
 	}
 	auto tasks = std::vector<std::unique_ptr<Task>>();
 	tasks.reserve(list.files.size());
@@ -5163,7 +5170,9 @@ void ApiWrap::sendMessage(
 			sendFlags |= MTPmessages_SendMessage::Flag::f_silent;
 			mediaFlags |= MTPmessages_SendMedia::Flag::f_silent;
 		}
-		const auto sendingNormalized = reverseLocalPremiumEmoji(sending, history);
+		const auto sendingNormalized = reverseLocalPremiumEmoji(
+			sending,
+			history);
 		const auto sentEntities = Api::EntitiesToMTP(
 			_session,
 			sendingNormalized.entities,
@@ -5302,7 +5311,9 @@ void ApiWrap::sendMessage(
 			action.options.shortcutId);
 		if (exactWebPage
 			&& !ignoreWebPage
-			&& (manualWebPage || sending.empty() || message.webPage.previewChanged)) {
+			&& (manualWebPage
+				|| sending.empty()
+				|| message.webPage.previewChanged)) {
 			histories.sendPreparedMessage(
 				history,
 				action.replyTo,
@@ -5380,6 +5391,7 @@ void ApiWrap::sendBotStart(
 		if (chat) {
 			message.textWithTags.text += '@' + bot->username();
 		}
+
 		sendMessage(std::move(message), std::nullopt, report, commandOnly);
 		return;
 	}
@@ -5394,9 +5406,9 @@ void ApiWrap::sendBotStart(
 		MTP_string(token)
 	)).done([=](const MTPUpdates &result) {
 		applyUpdates(result);
+		report(true);
 
 		AyuWorker::markAsOnline(_session);
-		report(true);
 	}).fail([=](const MTP::Error &error) {
 		if (chat) {
 			const auto type = error.type();
@@ -5641,6 +5653,7 @@ void ApiWrap::sendMediaWithRandomId(
 		Api::SendOptions options,
 		uint64 randomId,
 		Fn<void(bool)> done) {
+	applyGhostScheduling(_session, options);
 	if (options.welcomeTemplate) {
 		const auto owned = _session->welcomeMessages().owns(item);
 		if (owned) {
@@ -5651,8 +5664,6 @@ void ApiWrap::sendMediaWithRandomId(
 		}
 		return;
 	}
-
-	applyGhostScheduling(_session, options);
 
 	const auto history = item->history();
 	const auto replyTo = item->replyTo();
@@ -5667,7 +5678,9 @@ void ApiWrap::sendMediaWithRandomId(
 
 	auto caption = item->originalText();
 	TextUtilities::Trim(caption);
-	const auto captionNormalized = reverseLocalPremiumEmoji(caption, history);
+	const auto captionNormalized = reverseLocalPremiumEmoji(
+		caption,
+		history);
 	auto sentEntities = Api::EntitiesToMTP(
 		_session,
 		captionNormalized.entities,
@@ -5759,7 +5772,9 @@ void ApiWrap::sendMultiPaidMedia(
 
 	auto caption = item->originalText();
 	TextUtilities::Trim(caption);
-	const auto captionNormalized = reverseLocalPremiumEmoji(caption, history);
+	const auto captionNormalized = reverseLocalPremiumEmoji(
+		caption,
+		history);
 	auto sentEntities = Api::EntitiesToMTP(
 		_session,
 		captionNormalized.entities,

@@ -801,14 +801,14 @@ ChatWidget::ChatWidget(
 				}
 			}
 			if (action.options.scheduled) {
-				const auto &ghost = AyuSettings::ghost(&session());
-				if (_topic && !ghost.isUseScheduledMessages()) {
+				if (AyuSettings::ghost(&session()).isUseScheduledMessages()) {
+					_composeControls->cancelReplyMessage();
+				} else if (_topic) {
 					crl::on_main(this, [=, t = _topic] {
 						controller->showSection(
 							std::make_shared<HistoryView::ScheduledMemento>(t));
 					});
-				} else if (mode() == Mode::History
-						&& !ghost.isUseScheduledMessages()) {
+				} else if (mode() == Mode::History) {
 					crl::on_main(this, [=, history = action.history] {
 						controller->showSection(
 							std::make_shared<HistoryView::ScheduledMemento>(
@@ -1600,9 +1600,11 @@ void ChatWidget::setupComposeControls() {
 		Data::CanSendAnythingValue(_peer),
 		std::move(replyThreadChanges),
 		std::move(topicClosedChanges),
-		_composeControls->editMsgIdValue()
+		_composeControls->editMsgIdValue(),
+		_bottom->isButtonActiveValue()
 	) | rpl::map([=](
 			const Main::FreezeInfo &info,
+			auto,
 			auto,
 			auto,
 			auto,
@@ -1610,6 +1612,10 @@ void ChatWidget::setupComposeControls() {
 			auto) {
 		if (_bottom->isButtonActive()) {
 			return Controls::WriteRestriction();
+		} else if (_bottom->isMuteUnmuteHidden()) {
+			return Controls::WriteRestriction{
+				.type = Controls::WriteRestrictionType::Hidden,
+			};
 		}
 		if (info) {
 			return Controls::WriteRestriction{
@@ -2197,8 +2203,7 @@ bool ChatWidget::confirmSendingFiles(
 		_composeControls->getTextWithAppliedMarkdown(),
 		_peer,
 		Api::SendType::Normal,
-		sendMenuDetails(),
-		[=](const TextWithTags &text) { _composeControls->setText(text); });
+		sendMenuDetails());
 	box->setReplyTo(_composeControls->replyingToMessage());
 	_sendFilesBox = box.data();
 
@@ -4736,7 +4741,7 @@ void ChatWidget::updateControlsGeometry() {
 			_composeControls->setFieldMaxHeight(
 				st::historyComposeFieldMaxHeight);
 		}
-		if (!bottomHeight) {
+		if (!bottomHeight && !_bottom->isMuteUnmuteHidden()) {
 			bottom -= _composeControls->heightCurrent();
 		}
 	}

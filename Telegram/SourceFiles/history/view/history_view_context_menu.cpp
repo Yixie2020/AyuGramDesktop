@@ -1397,7 +1397,9 @@ void AddMessageActions(
 		const ContextMenuRequest &request,
 		not_null<ListWidget*> list) {
 	if (request.item) {
-		const auto context = request.view ? request.view->context() : Context::History;
+		const auto context = request.view
+			? request.view->context()
+			: Context::History;
 		AyuUi::AddHistoryAction(menu, request.item);
 		AyuUi::AddHideMessageAction(menu, request.item);
 		AyuUi::AddUserMessagesAction(menu, request.item);
@@ -1861,6 +1863,13 @@ void FillContextMenuItems(
 			}
 		}, &st::menuIconTranslate);
 	}
+	if (request.overSelection && view) {
+		AyuUi::AddCreateFilterAction(
+			result,
+			list->controller(),
+			item,
+			list->getSelectedText().rich.text);
+	}
 
 	AddTopMessageActions(result, request, list);
 	if (lnkPhoto && request.selectedItems.empty()) {
@@ -1924,7 +1933,10 @@ void FillContextMenuItems(
 		if (const auto document = media ? media->getDocument() : nullptr) {
 			AddDocumentActions(result, document, view->data(), list);
 		}
-		if (!link && (view->hasVisibleText() || mediaHasTextForCopy)) {
+		const auto linkHasCopyAction = link
+			&& !link->copyToClipboardContextItemText().isEmpty();
+		if (!linkHasCopyAction
+			&& (view->hasVisibleText() || mediaHasTextForCopy)) {
 			if (!list->hasCopyRestriction(view->data())) {
 				const auto asGroup = (request.pointState != PointState::GroupPart);
 				result->addAction(tr::lng_context_copy_text(tr::now), [=] {

@@ -48,8 +48,8 @@ public:
 			Ephemeral      = 0x1000,
 			Updated        = 0x2000,
 			FullDate       = 0x4000,
-			AyuDeleted     = 0x10000,
-			AyuBurnt       = 0x20000,
+			AyuDeleted     = 0x8000,
+			AyuBurnt       = 0x10000,
 			//Unread, // We don't want to pass and update it in Date for now.
 		};
 		friend inline constexpr bool is_flag_type(Flag) { return true; };
@@ -102,6 +102,7 @@ private:
 	void layoutDateText();
 	void layoutViewsText();
 	void layoutRepliesText();
+	void layoutForwardsText();
 	void layoutEffectText();
 
 	[[nodiscard]] int countEffectMaxWidth() const;
@@ -129,6 +130,7 @@ private:
 	Ui::Text::String _authorEditedDate;
 	Ui::Text::String _views;
 	Ui::Text::String _replies;
+	Ui::Text::String _forwards;
 	std::unique_ptr<Effect> _effect;
 	mutable ClickHandlerPtr _replayLink;
 	int _effectMaxWidth = 0;

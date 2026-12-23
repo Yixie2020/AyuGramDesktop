@@ -1437,12 +1437,11 @@ std::unique_ptr<Ui::AbstractButton> BoostsToLiftWriteRestriction(
 }
 
 std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
-	not_null<QWidget *> parent,
-	const PeerId &peer,
-	const Main::Session &session) {
+		not_null<QWidget*> parent,
+		const PeerId &peer,
+		const Main::Session &session) {
 	using namespace Ui;
 
-	// status and part
 	const auto pair = AyuForward::stateName(peer);
 
 	auto result = std::make_unique<FlatButton>(
@@ -1456,8 +1455,6 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 		pair.first,
 		st::frozenRestrictionTitle);
 	title->setTextColorOverride(st::historyComposeButton.color->c);
-
-
 	title->setAttribute(Qt::WA_TransparentForMouseEvents);
 	title->show();
 	const auto subtitle = CreateChild<FlatLabel>(
@@ -1467,9 +1464,7 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 	subtitle->setAttribute(Qt::WA_TransparentForMouseEvents);
 	subtitle->show();
 
-
 	raw->sizeValue() | rpl::on_next([=](QSize size) {
-
 		const auto toggle = [&](auto &&widget, bool shown) {
 			if (widget->isHidden() == shown) {
 				widget->setVisible(shown);
@@ -1489,11 +1484,11 @@ std::unique_ptr<Ui::AbstractButton> AyuForwardWriteRestriction(
 		const auto top = (size.height() - height) / 2;
 		title->moveToLeft(skip, top, size.width());
 		subtitle->moveToLeft(skip, top + title->height(), size.width());
-
 	}, title->lifetime());
 
-	raw->setClickedCallback([&] {
-		AyuForward::cancelForward(peer, session);
+	const auto sessionPtr = &session;
+	raw->setClickedCallback([=] {
+		AyuForward::cancelForward(peer, *sessionPtr);
 	});
 
 	return result;

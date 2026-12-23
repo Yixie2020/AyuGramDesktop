@@ -72,7 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 
 namespace Settings {
-namespace Internal {
+namespace {
 
 const auto kOptionsClipboardPrefix = u"tdesktop-flags:"_q;
 
@@ -131,13 +131,7 @@ struct ResolvedReferrer {
 		if (!entry.section) {
 			continue;
 		}
-		if (entry.id == controlId) {
-			return {
-				.controlId = entry.id,
-				.section = entry.section,
-			};
-		}
-		if (entry.altIds.contains(controlId)) {
+		if (entry.id == controlId || entry.altIds.contains(controlId)) {
 			return {
 				.controlId = entry.id,
 				.section = entry.section,
@@ -149,20 +143,21 @@ struct ResolvedReferrer {
 	};
 }
 
-[[nodiscard]] QString OptionReferrer(const base::options::option<bool> &option) {
+[[nodiscard]] QString OptionReferrer(
+		const base::options::option<bool> &option) {
+	static const auto kReferrers = std::array<std::pair<QString, QString>, 6>{{
+		{ u"tabbed-panel-show-on-click"_q, u"ayu/showEmojiPopup"_q },
+		{ u"show-peer-id-below-about"_q, u"ayu/showPeerId"_q },
+		{ u"use-small-msg-bubble-radius"_q, u"ayu/messageBubbleRadius"_q },
+		{ u"unlimited-recent-stickers"_q, u"ayu/unlimitedRecentStickers"_q },
+		{ u"hide-ai-button"_q, u"ayu/showAiEditorButtonInMessageField"_q },
+		{ u"unlimited-message-width"_q, u"ayu/wideMultiplier"_q },
+	}};
 	const auto &id = option.id();
-	if (id == u"tabbed-panel-show-on-click"_q) {
-		return u"ayu/showEmojiPopup"_q;
-	} else if (id == u"show-peer-id-below-about"_q) {
-		return u"ayu/showPeerId"_q;
-	} else if (id == u"use-small-msg-bubble-radius"_q) {
-		return u"ayu/messageBubbleRadius"_q;
-	} else if (id == u"unlimited-recent-stickers"_q) {
-		return u"ayu/unlimitedRecentStickers"_q;
-	} else if (id == u"hide-ai-button"_q) {
-		return u"ayu/showAiEditorButtonInMessageField"_q;
-	} else if (id == u"unlimited-message-width"_q) {
-		return u"ayu/wideMultiplier"_q;
+	for (const auto &[optionId, referrer] : kReferrers) {
+		if (id == optionId) {
+			return referrer;
+		}
 	}
 	return QString();
 }
@@ -342,7 +337,7 @@ QString AddOption(
 		inner,
 		name,
 		description,
-		(!referrer.isEmpty() || option.relevant()));
+		!referrer.isEmpty() || option.relevant());
 	if (!referrer.isEmpty()) {
 		button->addClickHandler([=] {
 			const auto resolved = ResolveReferrer(
@@ -670,9 +665,7 @@ void SetupExperimental(
 	});
 }
 
-} // namespace Internal
-
-using namespace Internal;
+} // namespace
 
 Experimental::Experimental(
 	QWidget *parent,

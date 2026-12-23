@@ -158,6 +158,7 @@ public:
 	void setLocalEmojiStatusId(EmojiStatusId emojiStatusId);
 
 	rpl::producer<int> desiredHeightValue() const override;
+	rpl::producer<std::optional<QColor>> edgeColor() const;
 
 protected:
 	void resizeEvent(QResizeEvent *e) override;

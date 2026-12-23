@@ -1814,7 +1814,7 @@ int Message::marginTop() const {
 	}
 	result += displayedDateHeight();
 	if (const auto bar = Get<UnreadBar>()) {
-		if (!AyuFeatures::MessageShot::isTakingShot()) {
+		if (!AyuFeatures::MessageShot::isTakingShot() && !isHidden()) {
 			result += bar->height();
 		}
 	}
@@ -1879,7 +1879,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 	const auto stm = context.messageStyle();
 	const auto bubble = drawBubble();
 
-	if (const auto bar = Get<UnreadBar>()) {
+	if (const auto bar = isHidden() ? nullptr : Get<UnreadBar>()) {
 		auto unreadbarh = bar->height();
 		auto aboveh = 0;
 		if (const auto date = Get<DateBadge>()) {
@@ -1911,7 +1911,9 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 	auto mediaOnBottom = (mediaDisplayed && media->isBubbleBottom()) || check || (entry/* && entry->isBubbleBottom()*/);
 	auto mediaOnTop = (mediaDisplayed && media->isBubbleTop()) || (entry && entry->isBubbleTop());
 
-	const auto displayInfo = needInfoDisplay() && !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date);
+	const auto displayInfo = needInfoDisplay()
+		&& !AyuFeatures::MessageShot::ignoreRender(
+			AyuFeatures::MessageShot::RenderPart::Date);
 	const auto reactionsInBubble = _reactions && embedReactionsInBubble();
 
 	// We need to count geometry without keyboard and reactions
@@ -2504,14 +2506,15 @@ void Message::paintCommentsButton(
 		auto &list = _comments->userpics;
 		const auto limit = HistoryMessageViews::kMaxRecentRepliers;
 		auto filteredRepliers = std::vector<PeerId>();
-		filteredRepliers.reserve(std::min(int(views->recentRepliers.size()), limit));
+		filteredRepliers.reserve(
+			std::min(int(views->recentRepliers.size()), limit));
 		for (const auto peerId : views->recentRepliers) {
 			const auto peer = history()->owner().peer(peerId);
 			if (!peer || FiltersController::isBlocked(peer)) {
 				continue;
 			}
 			filteredRepliers.push_back(peerId);
-			if (filteredRepliers.size() == limit) {
+			if (int(filteredRepliers.size()) == limit) {
 				break;
 			}
 		}
@@ -2711,6 +2714,9 @@ void Message::paintFromName(
 					x - 2 * _fromNameStatus->skip,
 					y + _fromNameStatus->skip),
 				.paused = context.paused || On(PowerSaving::kEmojiStatus),
+				.internal = {
+					.forceFirstFrame = AyuFeatures::MessageShot::isTakingShot(),
+				},
 			});
 		} else if (from && from->isPremium()) {
 			st::dialogsPremiumIcon.icon.paint(p, x, y, width(), color);
@@ -2822,7 +2828,7 @@ void Message::paintFromName(
 				p.setPen(Qt::NoPen);
 				p.setBrush(bgColor);
 				{
-				auto hq = PainterHighQualityEnabler(p);
+					auto hq = PainterHighQualityEnabler(p);
 					p.drawRoundedRect(
 						pillRect,
 						pill.height / 2.,
@@ -5978,6 +5984,9 @@ bool Message::hasOutLayout() const {
 	}
 	const auto item = data();
 	if (item->history()->peer->isSelf()) {
+		if (context() == Context::AdminLog) {
+			return false;
+		}
 		if (const auto forwarded = item->Get<HistoryMessageForwarded>()) {
 			if (context() == Context::ShortcutMessages) {
 				return true;
@@ -6121,11 +6130,8 @@ bool Message::displayRightActionComments() const {
 }
 
 std::optional<QSize> Message::rightActionSize() const {
-	if (AyuFeatures::MessageShot::isTakingShot()) {
-		return {};
-	}
-
-	if (context() == Context::MediaEditor) {
+	if (context() == Context::MediaEditor
+		|| AyuFeatures::MessageShot::isTakingShot()) {
 		return std::nullopt;
 	} else if (displayRightActionComments()) {
 		const auto views = data()->Get<HistoryMessageViews>();

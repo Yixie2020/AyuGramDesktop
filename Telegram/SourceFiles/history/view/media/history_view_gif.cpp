@@ -918,7 +918,9 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
 		drawPurchasedTag(p, rthumb, context);
 	}
 
-	if (!unwrapped && !skipDrawingSurrounding && !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date)) {
+	const auto hideDate = AyuFeatures::MessageShot::ignoreRender(
+		AyuFeatures::MessageShot::RenderPart::Date);
+	if (!unwrapped && !skipDrawingSurrounding && !hideDate) {
 		const auto sponsoredSkip = !_data->isVideoFile()
 			&& _realParent->isSponsored();
 		if ((!isRound || !inWebPage) && !sponsoredSkip && !mediaEditor) {
@@ -931,7 +933,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
 	} else if (!skipDrawingSurrounding) {
 		if (isRound
 			&& !mediaEditor
-			&& !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date)) {
+			&& !hideDate) {
 			const auto mediaUnread = item->hasUnreadMediaFlag();
 			const auto statusText = _seeking
 				? Ui::FormatDurationText(1 + int64(base::SafeRound(
@@ -1050,7 +1052,7 @@ void Gif::draw(Painter &p, const PaintContext &context) const {
 			}
 		}
 	}
-	if (!inWebPage && !skipDrawingSurrounding && !AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date)) {
+	if (!inWebPage && !skipDrawingSurrounding && !hideDate) {
 		auto fullRight = paintx + usex + usew;
 		auto fullBottom = painty + painth;
 		auto maxRight = _parent->width() - st::msgMargin.left();
@@ -1347,8 +1349,7 @@ void Gif::drawCornerStatus(
 	const auto own = activeOwnStreamed();
 	const auto download = downloadInCorner()
 		&& !dataLoaded()
-		&& !_data->loadedInMediaCache()
-		&& !AyuFeatures::MessageShot::isTakingShot();
+		&& !_data->loadedInMediaCache();
 	PaintVideoCornerStatus(p, context, {
 		.text = ((own && !own->frozenStatusText.isEmpty())
 			? own->frozenStatusText
@@ -1359,7 +1360,7 @@ void Gif::drawCornerStatus(
 		.radial = ((_animation && _animation->radial.animating())
 			? &_animation->radial
 			: nullptr),
-		.download = download,
+		.download = download && !AyuFeatures::MessageShot::isTakingShot(),
 		.loading = _data->loading(),
 		.mute = (_streamed
 			&& _data->isVideoFile()
@@ -2742,7 +2743,8 @@ bool Gif::needInfoDisplay() const {
 }
 
 bool Gif::needCornerStatusDisplay() const {
-	if (AyuFeatures::MessageShot::ignoreRender(AyuFeatures::MessageShot::RenderPart::Date)) {
+	if (AyuFeatures::MessageShot::ignoreRender(
+		AyuFeatures::MessageShot::RenderPart::Date)) {
 		return false;
 	}
 

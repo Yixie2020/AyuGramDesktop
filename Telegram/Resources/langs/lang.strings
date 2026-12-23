@@ -9715,6 +9715,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_HideReactionsInPrivateChats" = "Private Chats";
 "ayu_QuickAdminShortcuts" = "Quick Admin Shortcuts";
 "ayu_DisableGreetingSticker" = "Disable Greeting Sticker";
+"ayu_AutoRunWidgets" = "Run Widgets Automatically";
+"ayu_RunWidget" = "Run Widget";
 "ayu_TranslationProvider" = "Translation Provider";
 "ayu_LinksHeader" = "Links";
 "ayu_LinksChannel" = "Channel";
@@ -9735,6 +9737,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SupportBoxReceiveBadgeInfo" = "After payment verification, you will receive a unique badge that will be displayed on your profile and visible to other users.";
 "ayu_CrashReporting" = "Crash Reporting";
 "ayu_CrashReportingDescription" = "When this option is enabled, you'll be prompted to send a report after the app crashes. You can decide whether to send it or not.";
+"ayu_ReduceNetworkActivity" = "Reduce Network Activity";
+"ayu_ReduceNetworkActivityDescription" = "When this option is enabled, AyuGram won't fetch supporter badges, missing music covers or interface translation updates, and won't show when accounts were registered. {updates} and the {translator} will keep working.";
+"ayu_ReduceNetworkActivityUpdates" = "App updates";
+"ayu_ReduceNetworkActivityTranslator" = "translator";
 "ayu_ResetSettings" = "Reset Settings";
 "ayu_ResetSettingsConfirmation" = "Are you sure you want to reset **all** AyuGram preferences to their defaults?";
 "ayu_DisableColorfulCover" = "Disable adaptive color";
@@ -9773,6 +9779,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_SettingsCustomizationHint" = "You must restart the application after making changes in the \"Customization\" section.";
 "ayu_MaterialSwitches" = "MD3 Switch Style";
 "ayu_RemoveMessageTail" = "Remove Message Tail";
+"ayu_ShowForwardsCount" = "Show Forwards Count";
 "ayu_HideShareButton" = "Hide Side \"Share\" Button";
 "ayu_ChatFoldersHeader" = "Chat Folders";
 "ayu_SettingsContextMenuTitle" = "Choose when to show the item";
@@ -9902,6 +9909,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_MessageDetailsFilePathPC" = "File Path";
 "ayu_MessageDetailsResolutionPC" = "Resolution";
 "ayu_MessageDetailsBitratePC" = "Bitrate";
+"ayu_MessageDetailsPlatformPC" = "Platform";
+"ayu_MessageDetailsLocationPC" = "Location";
 "ayu_MessageDetailsMimeTypePC" = "Mime Type";
 "ayu_MessageDetailsDatacenterPC" = "Datacenter";
 "ayu_MessageDetailsPackOwnerPC" = "Pack Owner";
@@ -9978,6 +9987,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "ayu_MessageShotPreview" = "Preview";
 "ayu_MessageShotPreferences" = "Preferences";
 "ayu_MessageShotCopy" = "Copy";
+"ayu_MessageShotCopiedToast" = "Image copied to clipboard.";
 "ayu_MessageShotSave" = "Save";
 "ayu_MessageShotTheme" = "Theme";
 "ayu_MessageShotThemeDefault" = "Default";

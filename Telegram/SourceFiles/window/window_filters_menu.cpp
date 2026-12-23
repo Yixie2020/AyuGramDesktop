@@ -48,12 +48,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtGui/QtEvents>
 
-// AyuGram includes
-#include "ayu/ayu_settings.h"
-
 #include "styles/style_menu_icons.h"
 #include "styles/style_widgets.h"
 #include "styles/style_window.h"
+
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
 
 namespace Window {
 namespace {

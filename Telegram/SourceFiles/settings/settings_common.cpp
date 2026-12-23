@@ -824,8 +824,8 @@ void AddPremiumStar(
 		p.scale(kParticleScale, kParticleScale);
 		p.translate(-field.center());
 		p.setRenderHint(QPainter::SmoothPixmapTransform);
-		particles->setPaused(isPaused() || anim::Disabled());
 		// remove cringe stars animation
+		particles->setPaused(true);
 		// particles->paint(p, field);
 	});
 

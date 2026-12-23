@@ -154,6 +154,8 @@ set(ayugram_files
         ayu/utils/ayu_mapper.cpp
         ayu/utils/ayu_mapper.h
         ayu/utils/qt_key_modifiers_extended.h
+        ayu/utils/metadata_parsers.cpp
+        ayu/utils/metadata_parsers.h
         ayu/utils/telegram_helpers.cpp
         ayu/utils/telegram_helpers.h
         ayu/utils/windows_utils.cpp
@@ -268,6 +270,8 @@ set(ayugram_files
         ayu/features/translator/html_parser.h
         ayu/features/translator/implementations/google.cpp
         ayu/features/translator/implementations/google.h
+        ayu/features/translator/implementations/microsoft.cpp
+        ayu/features/translator/implementations/microsoft.h
         ayu/features/translator/implementations/yandex.cpp
         ayu/features/translator/implementations/yandex.h
         ayu/features/translator/implementations/base.cpp
@@ -287,6 +291,23 @@ set(ayugram_files
         info/profile/info_profile_music_button.cpp
         info/profile/info_profile_music_button.h
 )
+
+set(ayugram_sqlite_definitions
+    SQLITE_DEFAULT_MEMSTATUS=0
+    SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
+    SQLITE_LIKE_DOESNT_MATCH_BLOBS
+    SQLITE_MAX_EXPR_DEPTH=0
+    SQLITE_USE_ALLOCA
+    SQLITE_OMIT_DEPRECATED
+    SQLITE_OMIT_SHARED_CACHE
+    SQLITE_OMIT_PROGRESS_CALLBACK
+    SQLITE_OMIT_DECLTYPE
+    SQLITE_OMIT_LOAD_EXTENSION
+)
+set_source_files_properties(${src_loc}/ayu/libs/sqlite/sqlite3.c PROPERTIES
+    COMPILE_DEFINITIONS "${ayugram_sqlite_definitions}")
+set_source_files_properties(${src_loc}/ayu/data/ayu_database.cpp PROPERTIES
+    COMPILE_DEFINITIONS SQLITE_ORM_OMITS_CODECVT)
 
 if (NOT DESKTOP_APP_DISABLE_SWIFT6)
     telegram_add_apple_swift_runtime(Telegram)
@@ -3543,6 +3564,7 @@ if (NOT DESKTOP_APP_DISABLE_AUTOUPDATE AND NOT build_macstore AND NOT build_wins
         )
 
         target_include_directories(Packer PRIVATE ${src_loc})
+        target_compile_definitions(Packer PRIVATE PACKER_DISABLE_PRIVATE)
 
         target_link_libraries(Packer
         PRIVATE

@@ -123,11 +123,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QClipboard>
 
 // AyuGram includes
+#include "ayu/ayu_settings.h"
 #include "ayu/ui/utils/ayu_profile_values.h"
 #include "ayu/utils/telegram_helpers.h"
-#include "styles/style_ayu_styles.h"
-#include "ui/widgets/tooltip.h"
 #include "ui/text/text_entity.h"
+#include "ui/widgets/tooltip.h"
+#include "styles/style_ayu_styles.h"
 
 
 namespace Info {
@@ -710,7 +711,9 @@ void SetupAboutPeerIdDrag(
 		timingArrow->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(timingArrow);
 			const auto progress = other->animating()
-				? anim::easeOutCubic(1., (crl::now() - arrowAnimation->started()) / kSlideDuration)
+				? anim::easeOutCubic(
+					1.,
+					(crl::now() - arrowAnimation->started()) / kSlideDuration)
 				: 1.;
 
 			const auto path = Ui::ToggleUpDownArrowPath(
@@ -1417,7 +1420,10 @@ void AddRegistrationOrCreationButton(
 		not_null<PeerData*> peer,
 		TextWithLabel &idInfo,
 		const auto &fitLabelToButton) {
-	if (peer->isBot() || peer->isServiceUser()) {
+	if (peer->isBot()
+		|| peer->isServiceUser()
+		|| (peer->isUser()
+			&& AyuSettings::getInstance().reduceNetworkActivity())) {
 		return;
 	}
 
@@ -1482,7 +1488,6 @@ void AddRegistrationOrCreationButton(
 
 				tooltip->toggleAnimated(true);
 			});
-		return false;
 	});
 }
 
@@ -1894,18 +1899,15 @@ BlockPart DetailsFiller::makeInfo() {
 
 			auto idDrawableText = IDValue(
 				user
-			) | rpl::map([](TextWithEntities &&text)
-			{
+			) | rpl::map([](TextWithEntities &&text) {
 				return Ui::Text::Code(text.text);
 			});
 			auto idInfo = addInfoOneLine(
 				rpl::single(idLabel),
 				std::move(idDrawableText),
-				tr::ayu_ContextCopyID(tr::now)
-			);
+				tr::ayu_ContextCopyID(tr::now));
 
-			idInfo.text->setClickHandlerFilter([=](auto &&...)
-			{
+			idInfo.text->setClickHandlerFilter([=](auto &&...) {
 				const auto idText = IDString(user);
 				if (!idText.isEmpty()) {
 					QGuiApplication::clipboard()->setText(idText);
@@ -1913,7 +1915,11 @@ BlockPart DetailsFiller::makeInfo() {
 				}
 				return false;
 			});
-			AddRegistrationOrCreationButton(controller, _peer, idInfo, fitLabelToButton);
+			AddRegistrationOrCreationButton(
+				controller,
+				_peer,
+				idInfo,
+				fitLabelToButton);
 		}
 	} else {
 		const auto topicRootId = _topic ? _topic->rootId() : 0;
@@ -2010,18 +2016,15 @@ BlockPart DetailsFiller::makeInfo() {
 
 			auto idDrawableText = IDValue(
 				_peer
-			) | rpl::map([](TextWithEntities &&text)
-			{
+			) | rpl::map([](TextWithEntities &&text) {
 				return Ui::Text::Code(text.text);
 			});
 			auto idInfo = addInfoOneLine(
 				idLabel,
 				std::move(idDrawableText),
-				tr::ayu_ContextCopyID(tr::now)
-			);
+				tr::ayu_ContextCopyID(tr::now));
 
-			idInfo.text->setClickHandlerFilter([=, peer = _peer](auto &&...)
-			{
+			idInfo.text->setClickHandlerFilter([=, peer = _peer](auto &&...) {
 				const auto idText = IDString(peer);
 				if (!idText.isEmpty()) {
 					QGuiApplication::clipboard()->setText(idText);
@@ -2029,25 +2032,26 @@ BlockPart DetailsFiller::makeInfo() {
 				}
 				return false;
 			});
-			AddRegistrationOrCreationButton(controller, _peer, idInfo, fitLabelToButton);
+			AddRegistrationOrCreationButton(
+				controller,
+				_peer,
+				idInfo,
+				fitLabelToButton);
 		}
 
 		if (_topic) {
 			auto idDrawableText = IDValue(
-				_peer->forumTopicFor(topicRootId)->topicRootId()
-			) | rpl::map([](TextWithEntities &&text)
-			{
+				topicRootId
+			) | rpl::map([](TextWithEntities &&text) {
 				return Ui::Text::Code(text.text);
 			});
 			auto idInfo = addInfoOneLine(
 				rpl::single(u"ID"_q),
 				std::move(idDrawableText),
-				tr::ayu_ContextCopyID(tr::now)
-			);
+				tr::ayu_ContextCopyID(tr::now));
 
-			idInfo.text->setClickHandlerFilter([=, peer = _peer](auto &&...)
-			{
-				const auto idText = IDString(peer->forumTopicFor(topicRootId)->topicRootId());
+			idInfo.text->setClickHandlerFilter([=](auto &&...) {
+				const auto idText = IDString(topicRootId);
 				if (!idText.isEmpty()) {
 					QGuiApplication::clipboard()->setText(idText);
 					controller->showToast(tr::ayu_IDCopiedToast(tr::now));

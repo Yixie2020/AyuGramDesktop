@@ -380,20 +380,30 @@ void NotificationsCount::paintEvent(QPaintEvent *e) {
 	}
 
 	// support for top center notifications
-	auto sampleLeft = screenRect.x() + screenRect.width() / 2 - st::notificationSampleSize.width() / 2;
+	const auto sampleLeft = screenRect.x()
+		+ screenRect.width() / 2
+		- st::notificationSampleSize.width() / 2;
 	auto sampleTop = screenRect.y() + st::notificationsSampleTopSkip;
-	if (static_cast<int>(_chosenCorner) == 4) {
-		auto count = _oldCount;
-		for (int i = 0; i != kMaxNotificationsCount; ++i) {
-			auto opacity = _sampleOpacities[i].value((i < count) ? 1. : 0.);
-			p.setOpacity(opacity);
-			p.drawPixmapLeft(sampleLeft, sampleTop, width(), _notificationSampleSmall);
-			sampleTop += st::notificationSampleSize.height() + st::notificationsSampleMargin;
+	if (Core::Settings::IsTopCenterCorner(_chosenCorner)) {
+		const auto count = _oldCount;
+		for (auto i = 0; i != kMaxNotificationsCount; ++i) {
+			p.setOpacity(_sampleOpacities[i].value((i < count) ? 1. : 0.));
+			p.drawPixmapLeft(
+				sampleLeft,
+				sampleTop,
+				width(),
+				_notificationSampleSmall);
+			sampleTop += st::notificationSampleSize.height()
+				+ st::notificationsSampleMargin;
 		}
 		p.setOpacity(1.);
 	} else {
 		p.setOpacity(st::notificationSampleOpacity);
-		p.drawPixmapLeft(sampleLeft, sampleTop, width(), _notificationSampleSmall);
+		p.drawPixmapLeft(
+			sampleLeft,
+			sampleTop,
+			width(),
+			_notificationSampleSmall);
 		p.setOpacity(1.);
 	}
 }
@@ -452,7 +462,12 @@ void NotificationsCount::prepareNotificationSampleSmall() {
 		auto padding = height / 8;
 		auto userpicSize = height - 2 * padding;
 		p.setBrush(st::notificationSampleUserpicFg);
-		AyuUserpic::PaintShape(p, QRectF(style::rtlrect(padding, padding, userpicSize, userpicSize, width)));
+		AyuUserpic::PaintShape(p, QRectF(style::rtlrect(
+			padding,
+			padding,
+			userpicSize,
+			userpicSize,
+			width)));
 
 		auto rowLeft = height;
 		auto rowHeight = padding;
@@ -809,11 +824,13 @@ void NotifyPreview::paint(Painter &p, int x, int y) {
 		QSize{ st::notifyPreviewUserpicSize, st::notifyPreviewUserpicSize });
 
 	if (_nameShown) {
+		auto hq = PainterHighQualityEnabler(p);
+		p.save();
 		const auto r = AyuUserpic::ComputeRadiusF(userpic.width());
 		auto clip = QPainterPath();
 		clip.addRoundedRect(QRectF(userpic), r, r);
-		p.save();
-		p.setClipPath(clip);		_userpic.render(&p, QRectF(userpic));
+		p.setClipPath(clip, Qt::IntersectClip);
+		_userpic.render(&p, QRectF(userpic));
 		p.restore();
 	} else {
 		p.drawImage(userpic.topLeft(), _logo);

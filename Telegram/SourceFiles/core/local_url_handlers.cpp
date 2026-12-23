@@ -2000,7 +2000,7 @@ const std::vector<LocalUrlHandler> &LocalUrlHandlers() {
 			AyuUrlHandlers::HandleAyu
 		},
 		{
-			u"^(support)|(donate)$"_q,
+			u"^(support|donate)$"_q,
 			AyuUrlHandlers::HandleSupport
 		},
 		{

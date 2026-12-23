@@ -728,14 +728,6 @@ void AddAlternateSendAction(
 		const style::ComposeIcons &icons,
 		std::optional<bool> silentByDefault,
 		Fn<void(Api::SendOptions)> send) {
-	// AyuGram: ghost mode already sends silently, so the alternate has sound.
-	if (AyuSettings::ghost().shouldSendWithoutSound()) {
-		menu->addAction(
-			tr::ayu_SendWithSound(tr::now),
-			[=] { send({ .silent = true }); },
-			&icons.menuUnmute);
-		return;
-	}
 	const auto defaults = Api::SendOptions{ .silent = silentByDefault };
 	const auto silent = defaults.sendSilent();
 	menu->addAction(
@@ -777,11 +769,28 @@ FillMenuResult FillSendMenu(
 		: st::defaultComposeIcons;
 
 	if (sending && type != Type::Reminder) {
-		AddAlternateSendAction(
-			menu,
-			icons,
-			details.silentByDefault,
-			[=](Api::SendOptions options) { action({ options }, details); });
+		const auto &ghost = maybeShow
+			? AyuSettings::ghost(&maybeShow->session())
+			: AyuSettings::ghost();
+		if (ghost.shouldSendWithoutSound()) {
+			const auto silent = Api::SendOptions{
+				.silent = details.silentByDefault,
+			}.sendSilent();
+			menu->addAction(
+				(silent
+					? tr::lng_send_silent_message(tr::now)
+					: tr::ayu_SendWithSound(tr::now)),
+				[=] {
+					action({ Api::SendOptions{ .silent = !silent } }, details);
+				},
+				silent ? &icons.menuMute : &icons.menuUnmute);
+		} else {
+			AddAlternateSendAction(
+				menu,
+				icons,
+				details.silentByDefault,
+				[=](Api::SendOptions options) { action({ options }, details); });
+		}
 	}
 	if (sending && type != Type::SilentOnly) {
 		menu->addAction(

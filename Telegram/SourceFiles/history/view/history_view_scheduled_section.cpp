@@ -657,8 +657,7 @@ bool ScheduledWidget::confirmSendingFiles(
 		(CanScheduleUntilOnline(_history->peer)
 			? Api::SendType::ScheduledToUser
 			: Api::SendType::Scheduled),
-		SendMenu::Details(),
-		[=](const TextWithTags &text) { _composeControls->setText(text); });
+		SendMenu::Details());
 	_sendFilesBox = box.data();
 
 	box->setConfirmedCallback(crl::guard(this, [=](

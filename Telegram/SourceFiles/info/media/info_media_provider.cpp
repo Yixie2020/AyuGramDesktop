@@ -501,7 +501,6 @@ std::unique_ptr<BaseLayout> Provider::createLayout(
 	if (!item) {
 		return nullptr;
 	}
-
 	if (isMessageHidden(item)) {
 		return nullptr;
 	}

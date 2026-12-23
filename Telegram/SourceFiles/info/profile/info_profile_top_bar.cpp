@@ -2332,7 +2332,9 @@ void TopBar::updateTitlePosition(float64 progressCurrent) {
 	if (_exteraBadge) {
 		const auto exteraBadgeLeft = badgeLeft
 			+ (badgeWidget ? badgeWidget->width() : 0)
-			+ (badgeWidget || verifiedWidget ? st::infoVerifiedCheckPosition.x() : 0)
+			+ ((badgeWidget || verifiedWidget)
+				? st::infoVerifiedCheckPosition.x()
+				: 0)
 			+ (verifiedWidget ? verifiedWidget->width() : 0);
 		_exteraBadge->move(exteraBadgeLeft, badgeTop, badgeBottom);
 	}
@@ -4192,6 +4194,10 @@ void TopBar::setupStatusWithRating() {
 		}, _status->lifetime());
 		rating->raise();
 	}
+}
+
+rpl::producer<std::optional<QColor>> TopBar::edgeColor() const {
+	return _edgeColor.value();
 }
 
 const style::FlatLabel &TopBar::statusStyle() const {

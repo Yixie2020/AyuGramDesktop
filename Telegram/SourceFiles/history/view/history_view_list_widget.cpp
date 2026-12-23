@@ -113,6 +113,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QMimeData>
 
 // AyuGram includes
+#include "ayu/ayu_settings.h"
 #include "ayu/features/filters/filters_cache_controller.h"
 #include "ayu/utils/telegram_helpers.h"
 
@@ -834,6 +835,13 @@ ListWidget::ListWidget(
 	) | rpl::on_next([=](int d) {
 		delegate->listScrollTo(_visibleTop + d, false);
 	}, lifetime());
+
+	if (const auto window = controllerOrNull()) {
+		window->widget()->globalForceClicks(
+		) | rpl::on_next([=](QPoint globalPosition) {
+			forceClicked(globalPosition);
+		}, lifetime());
+	}
 }
 
 Main::Session &ListWidget::session() const {
@@ -3716,7 +3724,18 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 			if (markingContentRead
 				&& item->hasUnwatchedEffect()
 				&& _delegate->listAllowsReadEffect(view)) {
-				startEffects.emplace(view);
+				const auto peer = item->history()->peer;
+				const auto &settings = AyuSettings::getInstance();
+				const auto hide = (!settings.showChannelReactions()
+						&& peer->isChannel()
+						&& !peer->isMegagroup())
+					|| (!settings.showGroupReactions() && peer->isMegagroup())
+					|| (!settings.showPrivateChatReactions() && peer->isUser());
+				if (!hide) {
+					startEffects.emplace(view);
+				} else {
+					item->markEffectWatched();
+				}
 			}
 			if (markingContentRead
 				&& interactionsWindow
@@ -4514,6 +4533,53 @@ void ListWidget::toggleFavoriteReaction(not_null<Element*> view) const {
 	item->toggleReaction(favorite, HistoryReactionSource::Quick);
 }
 
+void ListWidget::forceClicked(QPoint globalPosition) {
+	const auto mousePos = mapFromGlobal(globalPosition);
+	const auto view = _overElement;
+	const auto window = controllerOrNull();
+	if (!view
+		|| !window
+		|| !isVisible()
+		|| inSelectionMode().inSelectionMode
+		|| !rect().contains(mousePos)) {
+		return;
+	}
+	mouseActionCancel();
+
+	const auto link = ClickHandler::getActive();
+	const auto peerId = link
+		? PeerId(link->property(kPeerLinkPeerIdProperty).toULongLong())
+		: PeerId();
+	if (peerId && peerId != view->history()->peer->id) {
+		const auto history = session().data().history(peerId);
+		if (window->showChatPreview({ history, FullMsgId() })) {
+			ClickHandler::unpressed();
+			return;
+		}
+	}
+
+	const auto item = _overItemExact ? _overItemExact : view->data().get();
+	const auto m = mapPointToItem(mousePos, view);
+	const auto inside = (view->pointState(m) != PointState::Outside);
+	const auto media = item->media();
+	if (inside && media) {
+		const auto origin = Data::FileOrigin(item->fullId());
+		const auto show = window->uiShow();
+		if (const auto document = media->document()) {
+			_wasForceClickPreview = show->showMediaPreview(
+				(document->sticker()
+					? document->stickerSetOrigin()
+					: origin),
+				document);
+		} else if (const auto photo = media->photo()) {
+			_wasForceClickPreview = show->showMediaPreview(origin, photo);
+		}
+	}
+	if (!_wasForceClickPreview) {
+		toggleFavoriteReaction(view);
+	}
+}
+
 void ListWidget::trySwitchToWordSelection() {
 	auto selectingSome = (_mouseAction == MouseAction::Selecting)
 		&& hasSelectedText();
@@ -5121,6 +5187,9 @@ void ListWidget::mouseReleaseEvent(QMouseEvent *e) {
 	if (_middleClickAutoscroll.active()) {
 		_widgetTouch->mouseRelease(e->button());
 		e->accept();
+		return;
+	}
+	if (base::take(_wasForceClickPreview)) {
 		return;
 	}
 	registerReadMetricsActivity();
@@ -5938,7 +6007,7 @@ void ListWidget::mouseActionUpdate() {
 		|| dragState.cursor == CursorState::Forwarded
 		|| dragState.cursor == CursorState::FromPhoto
 		|| dragState.customTooltip) {
-		Ui::Tooltip::Show(1000, this);
+		Ui::Tooltip::Show(350, this);
 	}
 
 	if (_mouseAction == MouseAction::None) {

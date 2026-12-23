@@ -698,6 +698,10 @@ HistorySelectedTextParts HistoryGroupTextForSelectedCopy(
 }
 
 HistorySelectedTextParts HistoryItemTextParts(not_null<HistoryItem*> item) {
+	auto summary = ShownSummaryText(item);
+	if (!summary.empty()) {
+		return TextParts(std::move(summary));
+	}
 	const auto photo = SelectedCopyImage(item);
 	if (!photo) {
 		return TextParts(HistoryItemText(item));

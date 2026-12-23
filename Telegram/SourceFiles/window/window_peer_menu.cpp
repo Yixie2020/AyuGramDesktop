@@ -147,10 +147,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtWidgets/QApplication>
 
 // AyuGram includes
+#include "ayu/features/forward/ayu_forward.h"
+#include "ayu/ui/context_menu/context_menu.h"
+#include "ayu/utils/qt_key_modifiers_extended.h"
 #include "ayu/utils/telegram_helpers.h"
 #include "styles/style_ayu_icons.h"
-#include "ayu/ui/context_menu/context_menu.h"
-#include "ayu/features/forward/ayu_forward.h"
 
 
 namespace Window {
@@ -2070,7 +2071,11 @@ void Filler::fillRepliesActions() {
 	AyuUi::AddAyuGramActions(_peer, _thread, _controller, _addAction);
 	if (_topic) {
 		addInfo();
-		AyuUi::AddJumpToBeginningAction(_peer, _thread, _controller, _addAction);
+		AyuUi::AddJumpToBeginningAction(
+			_peer,
+			_thread,
+			_controller,
+			_addAction);
 		addManageTopic();
 	}
 	addBoostChat();
@@ -3671,8 +3676,9 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 			options,
 			forwardOptions);
 		const auto items = history->owner().idsToItems(msgIds);
-		const auto ayuForwarding = AyuForward::isAyuForwardNeeded(items)
-			|| AyuForward::isFullAyuForwardNeeded(items.front());
+		const auto ayuForwarding = !items.empty()
+			&& (AyuForward::isAyuForwardNeeded(items)
+				|| AyuForward::isFullAyuForwardNeeded(items.front()));
 
 		if ((!state->submit || ayuForwarding) && successCallback) {
 			successCallback();
@@ -3856,7 +3862,12 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 		Fn<void()> &&successCallback) {
 	return ShowForwardMessagesBox(
 		navigation,
-		Data::ForwardDraft{ .ids = std::move(items) },
+		Data::ForwardDraft{
+			.ids = std::move(items),
+			.options = (base::IsExtendedContextMenuModifierPressed()
+				? Data::ForwardOptions::NoSenderNames
+				: Data::ForwardOptions::PreserveInfo),
+		},
 		std::move(successCallback));
 }
 

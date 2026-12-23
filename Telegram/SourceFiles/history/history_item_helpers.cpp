@@ -638,7 +638,7 @@ bool ShouldSendSilent(
 		const Api::SendOptions &options) {
 	const auto &ghost = AyuSettings::ghost(&peer->session());
 	if (ghost.shouldSendWithoutSound()) {
-		return !options.silent.value_or(false);
+		return !options.sendSilent();
 	}
 
 	return options.sendSilent()
@@ -1046,10 +1046,13 @@ MTPMessageReplyHeader NewMessageReplyHeader(const Api::SendAction &action) {
 		const auto replyToTop = LookupReplyToTop(action.history, replyTo);
 		const auto topicPost = replyTo.topicRootId
 			&& (replyTo.topicRootId != Data::ForumTopic::kGeneralId);
+		const auto quoteNormalized = reverseLocalPremiumEmoji(
+			replyTo.quote,
+			action.history,
+			true);
 		const auto rich = replyTo.messageId
 			? replyTo.richQuote.get()
 			: nullptr;
-		const auto quoteNormalized = reverseLocalPremiumEmoji(replyTo.quote, action.history, true);
 		auto quoteEntities = rich
 			? MTPVector<MTPMessageEntity>()
 			: Api::EntitiesToMTP(
@@ -1482,7 +1485,8 @@ bool CanHoldItemNotification(not_null<const HistoryItem*> item) {
 [[nodiscard]] TextWithEntities UnsupportedMessageText() {
 	const auto siteLink = u"https://t.me/AyuGramReleases"_q;
 	auto result = TextWithEntities{
-		tr::lng_message_unsupported(tr::now, lt_link, siteLink).replace("Telegram", "AyuGram")
+		tr::lng_message_unsupported(tr::now, lt_link, siteLink)
+			.replace(u"Telegram"_q, u"AyuGram"_q)
 	};
 	TextUtilities::ParseEntities(result, Ui::ItemTextNoMonoOptions().flags);
 	result.entities.push_front(
