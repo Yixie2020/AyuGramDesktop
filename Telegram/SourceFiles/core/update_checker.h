@@ -29,6 +29,26 @@ public:
 	};
 	using Progress = MTP::AbstractDedicatedLoader::Progress;
 
+	enum class Origin {
+		Automatic,
+		Manual,
+		External,
+	};
+	enum class Phase {
+		Waiting,
+		Checking,
+		Loading,
+		Unpacking,
+		Ready,
+		Latest,
+		Available,
+		Failed,
+	};
+	struct Status {
+		Phase phase = Phase::Waiting;
+		Origin origin = Origin::Automatic;
+		Progress progress;
+	};
 	// AyuGram: the UI offers an in-app asset download; url opens the
 	// Release page as fallback when no asset matches this platform.
 	struct Available {
@@ -38,6 +58,10 @@ public:
 	};
 
 	UpdateChecker();
+
+	[[nodiscard]] Status status() const;
+	[[nodiscard]] rpl::producer<Status> statusValue() const;
+	bool checkNow(Origin origin);
 
 	rpl::producer<> checking() const;
 	rpl::producer<> isLatest() const;

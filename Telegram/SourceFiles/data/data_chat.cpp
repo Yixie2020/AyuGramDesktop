@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "history/history.h"
 #include "main/main_session.h"
+#include "ui/text/text_entity.h"
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
@@ -118,7 +119,7 @@ bool ChatData::anyoneCanAddMembers() const {
 }
 
 void ChatData::setName(const QString &newName) {
-	auto filteredName = newName;
+	auto filteredName = TextUtilities::SingleLine(newName);
 	const auto &settings = AyuSettings::getInstance();
 	if (settings.filterZalgo()) {
 		filteredName = filterZalgo(filteredName);

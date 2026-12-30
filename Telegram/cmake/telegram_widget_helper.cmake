@@ -218,12 +218,21 @@ elseif (APPLE)
             DEPENDS TelegramCodeHighlighter
         )
     else()
-        add_custom_target(TelegramWidgetHelper_bundle
-            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Telegram>/../Helpers"
+        set(widget_helper_destination "${output_folder}")
+        if (is_multi_config)
+            string(APPEND widget_helper_destination "/$<CONFIG>")
+        endif()
+        string(APPEND widget_helper_destination "/${output_name}.app/Contents/Helpers")
+        set(widget_helper_copy "${widget_helper_destination}/TelegramWidgetHelper")
+        add_custom_command(
+            OUTPUT "${widget_helper_copy}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${widget_helper_destination}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:TelegramWidgetHelper>" "$<TARGET_FILE_DIR:Telegram>/../Helpers/"
+                "$<TARGET_FILE:TelegramWidgetHelper>" "${widget_helper_copy}"
+            DEPENDS TelegramWidgetHelper
             VERBATIM
         )
+        add_custom_target(TelegramWidgetHelper_bundle DEPENDS "${widget_helper_copy}")
         set(code_highlighter_identity)
     endif()
     generate_widget_helper_identity(Telegram TelegramWidgetHelper cdhash

@@ -315,6 +315,26 @@ template <typename MediaType>
 	return (i != end(*existing)) ? *i : ItemPreviewImage();
 }
 
+[[nodiscard]] Image *ReplyPreviewFor(
+		not_null<const Media*> media,
+		DocumentData *document,
+		PhotoData *photo) {
+	const auto item = media->parent();
+	const auto context = item->history()->peer;
+	const auto spoiler = media->hasSpoilerForPreview();
+	if (document) {
+		const auto skipCover = (item->media() != media.get());
+		return document->getReplyPreview(
+			item->fullId(),
+			context,
+			spoiler,
+			skipCover);
+	}
+	return photo
+		? photo->getReplyPreview(item->fullId(), context, spoiler)
+		: nullptr;
+}
+
 bool UpdateExtendedMedia(
 		std::unique_ptr<Media> &media,
 		not_null<HistoryItem*> item,
@@ -929,7 +949,7 @@ bool MediaPhoto::hasReplyPreview() const {
 }
 
 Image *MediaPhoto::replyPreview() const {
-	return _photo->getReplyPreview(parent());
+	return ReplyPreviewFor(this, nullptr, _photo);
 }
 
 bool MediaPhoto::replyPreviewLoaded() const {
@@ -1201,7 +1221,7 @@ bool MediaFile::hasReplyPreview() const {
 }
 
 Image *MediaFile::replyPreview() const {
-	return _document->getReplyPreview(parent());
+	return ReplyPreviewFor(this, _document, nullptr);
 }
 
 bool MediaFile::replyPreviewLoaded() const {
@@ -1218,6 +1238,16 @@ ItemPreview MediaFile::toPreview(ToPreviewOptions options) const {
 	}
 	if (_document->sticker()) {
 		return Media::toPreview(options);
+	}
+	const auto saved = (options.hideCaption || options.ignoreMessageText)
+		? nullptr
+		: item->Get<HistoryMessageTranscription>();
+	if (saved) {
+		return {
+			.text = Ui::Text::IconEmoji(
+				&st::dialogsMiniVoiceIcon
+			).append(st::wrap_rtl(saved->text)),
+		};
 	}
 	auto images = std::vector<ItemPreviewImage>();
 	auto context = std::any();
@@ -1330,6 +1360,13 @@ TextWithEntities MediaFile::notificationText() const {
 			: tr::lng_in_dlg_sticker_emoji(tr::now, lt_emoji, _emoji);
 		return Ui::Text::Colorized(text);
 	}
+	if (const auto saved = parent()->Get<HistoryMessageTranscription>()) {
+		return tr::marked()
+			.append(QChar(0xD83C))
+			.append(QChar(0xDFA4))
+			.append(QChar(' '))
+			.append(saved->text);
+	}
 	const auto type = [&] {
 		if (_document->isVideoMessage()) {
 			const auto media = parent()->media();
@@ -1385,6 +1422,9 @@ QString MediaFile::pinnedTextSubstring() const {
 }
 
 TextForMimeData MediaFile::clipboardText() const {
+	if (const auto saved = parent()->Get<HistoryMessageTranscription>()) {
+		return TextForMimeData::Simple(saved->text);
+	}
 	auto caption = parent()->clipboardText();
 
 	if (_document->isVoiceMessage() || _document->isVideoMessage()) {
@@ -1500,10 +1540,12 @@ std::unique_ptr<HistoryView::Media> MediaFile::createView(
 	} else if (_document->isVideoMessage()) {
 		const auto &entry = _document->session().api().transcribes().entry(
 			parent());
-		if (!entry.requestId
-			&& entry.shown
-			&& entry.roundview
-			&& !entry.pending) {
+		if (parent()->Has<HistoryMessageTranscription>()
+			|| (!entry.requestId
+				&& entry.shown
+				&& entry.roundview
+				&& !entry.pending
+				&& !entry.saved)) {
 			return std::make_unique<HistoryView::Document>(
 				message,
 				realParent,
@@ -2074,12 +2116,7 @@ bool MediaWebPage::hasReplyPreview() const {
 }
 
 Image *MediaWebPage::replyPreview() const {
-	if (const auto document = MediaWebPage::document()) {
-		return document->getReplyPreview(parent());
-	} else if (const auto photo = MediaWebPage::photo()) {
-		return photo->getReplyPreview(parent());
-	}
-	return nullptr;
+	return ReplyPreviewFor(this, _page->document, _page->photo);
 }
 
 bool MediaWebPage::replyPreviewLoaded() const {
@@ -2206,12 +2243,7 @@ bool MediaGame::hasReplyPreview() const {
 }
 
 Image *MediaGame::replyPreview() const {
-	if (const auto document = _game->document) {
-		return document->getReplyPreview(parent());
-	} else if (const auto photo = _game->photo) {
-		return photo->getReplyPreview(parent());
-	}
-	return nullptr;
+	return ReplyPreviewFor(this, _game->document, _game->photo);
 }
 
 bool MediaGame::replyPreviewLoaded() const {
@@ -2326,10 +2358,7 @@ bool MediaInvoice::hasReplyPreview() const {
 }
 
 Image *MediaInvoice::replyPreview() const {
-	if (const auto photo = _invoice.photo) {
-		return photo->getReplyPreview(parent());
-	}
-	return nullptr;
+	return ReplyPreviewFor(this, nullptr, _invoice.photo);
 }
 
 bool MediaInvoice::replyPreviewLoaded() const {

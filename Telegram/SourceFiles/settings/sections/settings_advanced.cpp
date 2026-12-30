@@ -931,7 +931,6 @@ void BuildOpenGLOption(SectionBuilder &builder) {
 #endif
 
 void BuildPerformanceSection(SectionBuilder &builder) {
-	const auto controller = builder.controller();
 	builder.addDivider();
 	builder.addSkip();
 	builder.addSubsectionTitle({
@@ -943,10 +942,8 @@ void BuildPerformanceSection(SectionBuilder &builder) {
 	builder.addButton({
 		.id = u"advanced/power_saving"_q,
 		.title = tr::lng_settings_power_menu(),
+		.targetSection = PowerSavingId(),
 		.st = &st::settingsButtonNoIcon,
-		.onClick = [=] {
-			controller->window().show(Box(PowerSavingBox, PowerSaving::Flags()));
-		},
 		.keywords = { u"power"_q, u"saving"_q, u"battery"_q, u"animation"_q },
 	});
 
@@ -1152,17 +1149,33 @@ struct AyuInstallState {
 	QString readyFile;
 };
 
+void InstallUpdateAndRestart() {
+	if (!Core::UpdaterDisabled()) {
+		Core::checkReadyUpdate();
+	}
+	Core::Restart();
+}
+
 void SetupAyuAssetInstall(
 		const Core::UpdateChecker::Available &info,
 		not_null<Ui::SlideWrap<Ui::VerticalLayout>*> options,
 		not_null<rpl::event_stream<QString>*> texts,
 		not_null<rpl::event_stream<bool>*> downloading,
-		not_null<Ui::SettingsButton*> update) {
+		not_null<Ui::SettingsButton*> update,
+		rpl::lifetime &stateLifetime) {
+	if (stateLifetime) {
+		update->setClickedCallback(InstallUpdateAndRestart);
+	}
+	stateLifetime.destroy();
+	if (info.url.isEmpty()) {
+		update->hide();
+		return;
+	}
 	options->setAttribute(Qt::WA_TransparentForMouseEvents, false);
 	texts->fire(tr::ayu_SettingsUpdateAvailable(tr::now));
 	update->show();
 	downloading->fire(false);
-	const auto state = update->lifetime().make_state<AyuInstallState>();
+	const auto state = stateLifetime.make_state<AyuInstallState>();
 	state->download.progress(
 	) | rpl::on_next([=](Core::UpdateAssetDownload::Progress progress) {
 		const auto percent = (progress.size > 0)
@@ -1172,7 +1185,7 @@ void SetupAyuAssetInstall(
 			tr::now,
 			lt_progress,
 			QString::number(percent) + u"%"_q));
-	}, update->lifetime());
+	}, stateLifetime);
 	state->download.failed(
 	) | rpl::on_next([=] {
 		texts->fire(tr::lng_settings_update_fail(tr::now));
@@ -1180,7 +1193,7 @@ void SetupAyuAssetInstall(
 		update->setClickedCallback([=] {
 			UrlClickHandler::Open(info.url);
 		});
-	}, update->lifetime());
+	}, stateLifetime);
 	state->download.readyFile(
 	) | rpl::on_next([=](QString path) {
 		state->readyFile = path;
@@ -1197,7 +1210,7 @@ void SetupAyuAssetInstall(
 			update->hide();
 #endif // Q_OS_WIN
 		});
-	}, update->lifetime());
+	}, stateLifetime);
 	update->setClickedCallback([=] {
 		if (state->download.active() || !state->readyFile.isEmpty()) {
 			return;
@@ -1210,6 +1223,33 @@ void SetupAyuAssetInstall(
 			QUrl(info.assetUrl),
 			info.assetName.isEmpty() ? u"update.bin"_q : info.assetName);
 	});
+}
+
+void SubscribeToAyuAssetInstall(
+		const Core::UpdateChecker &checker,
+		not_null<Ui::SlideWrap<Ui::VerticalLayout>*> options,
+		not_null<rpl::event_stream<QString>*> texts,
+		not_null<rpl::event_stream<bool>*> downloading,
+		not_null<Ui::SettingsButton*> update) {
+	using Checker = Core::UpdateChecker;
+	using Phase = Checker::Phase;
+	const auto stateLifetime = update->lifetime().make_state<rpl::lifetime>();
+	rpl::merge(
+		checker.statusValue() | rpl::filter([](const Checker::Status &status) {
+			return (status.phase == Phase::Waiting
+				|| status.phase == Phase::Latest)
+				&& Checker().announced().url.isEmpty();
+		}) | rpl::map_to(Checker::Available()),
+		checker.availableValue()
+	) | rpl::on_next([=](const Checker::Available &info) {
+		SetupAyuAssetInstall(
+			info,
+			options,
+			texts,
+			downloading,
+			update,
+			*stateLifetime);
+	}, update->lifetime());
 }
 
 void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
@@ -1279,7 +1319,7 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 	auto options = (Ui::SlideWrap<Ui::VerticalLayout>*)nullptr;
 	auto install = (Ui::SettingsButton*)nullptr;
 	auto check = (Ui::SettingsButton*)nullptr;
-	builder.scope([&] {
+	const auto addOptions = [&] {
 		install = (cAlphaVersion()
 			|| Core::BuildIsCanary
 			|| KSandbox::isInside())
@@ -1297,15 +1337,16 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 			.title = tr::lng_settings_check_now(),
 			.st = &st::settingsButtonNoIcon,
 			.onClick = [] {
-				Core::UpdateChecker checker;
-				cSetLastUpdateCheck(0);
-				checker.start();
+				using Checker = Core::UpdateChecker;
+				Checker().checkNow(Checker::Origin::Manual);
 			},
 			.keywords = { u"check"_q, u"update"_q, u"version"_q },
 		});
-	}, std::move(optionsShown), [&](auto wrap) {
-		options = wrap;
-	});
+	};
+	builder.scope(
+		addOptions,
+		std::move(optionsShown),
+		[&](auto wrap) { options = wrap; });
 
 	if (check && container) {
 		const auto update = Ui::CreateChild<Ui::SettingsButton>(
@@ -1349,27 +1390,13 @@ void BuildUpdateSection(SectionBuilder &builder, bool atTop) {
 			}, toggle->lifetime());
 		}
 
-		const auto installAndRestart = [] {
-			if (!Core::UpdaterDisabled()) {
-				Core::checkReadyUpdate();
-			}
-			Core::Restart();
-		};
-		update->setClickedCallback(installAndRestart);
+		update->setClickedCallback(InstallUpdateAndRestart);
 
 		Core::UpdateChecker checker;
 		SubscribeToUpdateChecker(checker, options, texts, downloading, update);
 		SetDefaultStatus(checker, texts, downloading, update, version);
 
-		update->setClickedCallback([] {
-			if (!Core::UpdaterDisabled()) {
-				Core::checkReadyUpdate();
-			}
-			Core::Restart();
-		});
-		checker.availableValue() | rpl::on_next([=](Core::UpdateChecker::Available info) {
-			SetupAyuAssetInstall(info, options, texts, downloading, update);
-		}, options->lifetime());
+		SubscribeToAyuAssetInstall(checker, options, texts, downloading, update);
 	}
 
 	builder.addSkip();
@@ -1640,13 +1667,7 @@ void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 		}, toggle->lifetime());
 	}
 
-	const auto installAndRestart = [] {
-		if (!Core::UpdaterDisabled()) {
-			Core::checkReadyUpdate();
-		}
-		Core::Restart();
-	};
-	update->setClickedCallback(installAndRestart);
+	update->setClickedCallback(InstallUpdateAndRestart);
 
 	Core::UpdateChecker checker;
 	options->toggleOn(rpl::combine(
@@ -1657,18 +1678,13 @@ void SetupUpdate(not_null<Ui::VerticalLayout*> container) {
 		return check && !downloading;
 	}));
 
-		SubscribeToUpdateChecker(checker, options, texts, downloading, update);
-		SetDefaultStatus(checker, texts, downloading, update, version);
-
-		checker.availableValue() | rpl::on_next([=](Core::UpdateChecker::Available info) {
-			SetupAyuAssetInstall(info, options, texts, downloading, update);
-		}, options->lifetime());
+	SubscribeToUpdateChecker(checker, options, texts, downloading, update);
+	SetDefaultStatus(checker, texts, downloading, update, version);
+	SubscribeToAyuAssetInstall(checker, options, texts, downloading, update);
 
 	check->addClickHandler([] {
-		Core::UpdateChecker checker;
-
-		cSetLastUpdateCheck(0);
-		checker.start();
+		using Checker = Core::UpdateChecker;
+		Checker().checkNow(Checker::Origin::Manual);
 	});
 }
 
