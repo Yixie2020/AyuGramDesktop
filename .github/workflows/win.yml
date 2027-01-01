@@ -97,21 +97,21 @@ jobs:
     # failure still keeps the ~2h dependency work. Skip when Prepare failed
     # to avoid caching half-built dependencies.
     - name: Save ThirdParty cache
-      if: ${{ steps.prepare.outcome == 'success' }}
+      if: ${{ steps.prepare.outcome == 'success' && steps.cache-thirdparty.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v4
       with:
         path: TBuild\ThirdParty
         key: thirdparty-win64-rel-${{ env.CACHE_KEY }}
 
     - name: Save Libraries cache
-      if: ${{ steps.prepare.outcome == 'success' }}
+      if: ${{ steps.prepare.outcome == 'success' && steps.cache-libs.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v4
       with:
         path: TBuild\Libraries
         key: libs-win64-rel-${{ env.CACHE_KEY }}
 
     - name: Save Qt cache
-      if: ${{ steps.prepare.outcome == 'success' }}
+      if: ${{ steps.prepare.outcome == 'success' && steps.cache-qt.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@v4
       with:
         path: |
