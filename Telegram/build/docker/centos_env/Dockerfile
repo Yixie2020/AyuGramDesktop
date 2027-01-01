@@ -18,7 +18,7 @@ dnf -y install epel-release
 dnf config-manager --set-enabled powertools
 dnf -y install cmake autoconf automake libtool pkgconfig make patch git \
 	python3.11-pip python3.11-devel gperf flex bison clang-tools-extra \
-	lld ccache nasm file which wget perl-open perl-XML-Parser perl-IPC-Cmd \
+	lld ccache file which wget perl-open perl-XML-Parser perl-IPC-Cmd \
 	perl-Time-Piece \
 	xorg-x11-util-macros $TOOLSET-gcc $TOOLSET-gcc-c++ $TOOLSET-binutils \
 	$TOOLSET-gdb $TOOLSET-libasan-devel libffi-devel fontconfig-devel \
@@ -27,6 +27,9 @@ dnf -y install cmake autoconf automake libtool pkgconfig make patch git \
 	libdrm-devel vulkan-devel libva-devel libvdpau-devel libselinux-devel \
 	libmount-devel systemd-devel glib2-devel gobject-introspection-devel \
 	at-spi2-core-devel gtk3-devel
+if [ "$(uname -m)" = "x86_64" ]; then
+	dnf -y install nasm
+fi
 EOF
 
 RUN <<EOF

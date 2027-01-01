@@ -1,0 +1,343 @@
+name: Linux Portable Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture'
+        required: false
+        type: choice
+        options:
+          - both
+          - arm64
+          - x64
+        default: both
+  workflow_run:
+    workflows:
+      - "Linux arm64 Build Env"
+    types:
+      - completed
+    branches:
+      - linux-build
+  push:
+    branches:
+      - linux-build
+    paths:
+      - '.github/workflows/linux.yml'
+
+concurrency:
+  group: linux-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    if: github.event_name != 'workflow_run' && (inputs.arch == '' || inputs.arch == 'both' || inputs.arch == 'x64')
+    env:
+      ARCH: x64
+      EXPECTED_ELF: "x86-64"
+      IMAGE_REF: ghcr.io/telegramdesktop/tdesktop/centos_env:latest
+
+    steps:
+      - name: Free disk space
+        run: |
+          echo "=== Disk usage before cleanup ==="
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/lib/android \
+            /usr/share/swift \
+            /usr/share/miniconda \
+            /usr/local/share/boost
+          sudo apt-get clean
+          echo "=== Disk usage after cleanup ==="
+          df -h
+
+      - name: Configure 12 GB swap
+        run: |
+          if swapon --show=NAME --noheadings | grep -q '/swapfile'; then
+            echo "Swapfile already active."
+          else
+            sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288 status=none
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
+          free -h
+          swapon --show
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          submodules: recursive
+
+      - name: Pull build image
+        run: docker pull "$IMAGE_REF"
+
+      - name: Build AyuGram (x64 Release)
+        run: |
+          set -o pipefail
+          EXITCODE=0
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e CONFIG=Release \
+            -e HOME=/tmp \
+            -e CMAKE_BUILD_PARALLEL_LEVEL=4 \
+            -e CFLAGS="-O3 -pipe -fPIC -fno-strict-aliasing -fexceptions -fasynchronous-unwind-tables -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -fhardened -Wno-hardened" \
+            -e CXXFLAGS="-O3 -pipe -fPIC -fno-strict-aliasing -fexceptions -fasynchronous-unwind-tables -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -fhardened -Wno-hardened" \
+            -e CARGO_PROFILE_RELEASE_LTO=off \
+            -e CARGO_PROFILE_RELEASE_DEBUG=none \
+            -e RUSTFLAGS="" \
+            -v "$PWD:/usr/src/tdesktop" \
+            "$IMAGE_REF" \
+            /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+            -D TDESKTOP_API_ID=611335 \
+            -D TDESKTOP_API_HASH=d524b414d21f4d37f08684c1df41ac9c \
+            -D CMAKE_BUILD_TYPE=Release \
+            -D DESKTOP_APP_ENABLE_LTO=OFF \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            2>&1 | tee build_output.txt || EXITCODE=$?
+          if [ "$EXITCODE" -ne 0 ]; then
+            echo "=== Build failed (exit $EXITCODE), last 120 lines ==="
+            tail -n 120 build_output.txt
+            exit "$EXITCODE"
+          fi
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-build-log
+          path: build_output.txt
+          retention-days: 7
+
+      - name: Verify and package portable archive
+        run: |
+          set -euo pipefail
+          OUT_DIR=""
+          for candidate in out/bin out/Release out; do
+            if [ -f "${candidate}/AyuGram" ]; then
+              OUT_DIR="$candidate"
+              break
+            fi
+          done
+          if [ -z "$OUT_DIR" ]; then
+            echo "ERROR: AyuGram binary not found under out/bin, out/Release, or out/"
+            find out -maxdepth 3 -type f -executable 2>/dev/null || true
+            exit 1
+          fi
+          echo "Found build output directory: $OUT_DIR"
+
+          STAGE="staging/AyuGram"
+          rm -rf staging
+          mkdir -p "$STAGE"
+          cp -p "${OUT_DIR}/AyuGram" "$STAGE/AyuGram"
+          strip "$STAGE/AyuGram"
+
+          if [ -f "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" ]; then
+            mkdir -p "$STAGE/TelegramHelpers"
+            # Do not re-strip: CMake already strips outside Debug before pinning its SHA-256 into AyuGram.
+            cp -p "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" "$STAGE/TelegramHelpers/TelegramWidgetHelper"
+          else
+            echo "WARNING: ${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper not found"
+          fi
+
+          if [ -f "${OUT_DIR}/Updater" ]; then
+            cp -p "${OUT_DIR}/Updater" "$STAGE/Updater"
+            strip "$STAGE/Updater"
+          fi
+
+          echo "=== Packaged files ==="
+          ls -lh "$STAGE" "$STAGE/TelegramHelpers" 2>/dev/null || ls -lh "$STAGE"
+          echo "=== ELF check ==="
+          file "$STAGE/AyuGram"
+          file "$STAGE/AyuGram" | grep -F "$EXPECTED_ELF"
+          if [ -f "$STAGE/TelegramHelpers/TelegramWidgetHelper" ]; then
+            file "$STAGE/TelegramHelpers/TelegramWidgetHelper"
+            file "$STAGE/TelegramHelpers/TelegramWidgetHelper" | grep -F "$EXPECTED_ELF"
+          fi
+          echo "=== Shared library dependencies ==="
+          ldd "$STAGE/AyuGram" || true
+          echo "=== Version string check (7.6.0) ==="
+          strings "$STAGE/AyuGram" | grep -m 3 -F "7.6.0" || echo "WARNING: literal 7.6.0 string not found via strings"
+
+          ARCHIVE="AyuGram-Linux-${ARCH}.tar.xz"
+          tar -cJf "$ARCHIVE" -C staging AyuGram
+          ls -lh "$ARCHIVE"
+          sha256sum "$ARCHIVE"
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-Linux-x64
+          path: AyuGram-Linux-x64.tar.xz
+          if-no-files-found: error
+          retention-days: 7
+
+  build-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && (inputs.arch == '' || inputs.arch == 'both' || inputs.arch == 'arm64'))
+    env:
+      ARCH: arm64
+      EXPECTED_ELF: "ARM aarch64"
+
+    steps:
+      - name: Free disk space
+        run: |
+          echo "=== Disk usage before cleanup ==="
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/lib/android \
+            /usr/share/swift \
+            /usr/share/miniconda \
+            /usr/local/share/boost
+          sudo apt-get clean
+          echo "=== Disk usage after cleanup ==="
+          df -h
+
+      - name: Configure 12 GB swap
+        run: |
+          if swapon --show=NAME --noheadings | grep -q '/swapfile'; then
+            echo "Swapfile already active."
+          else
+            sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288 status=none
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
+          free -h
+          swapon --show
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          submodules: recursive
+
+      - name: Resolve arm64 image reference
+        run: |
+          IMAGE_REF="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')/centos_env:arm64"
+          echo "IMAGE_REF=${IMAGE_REF}" >> "$GITHUB_ENV"
+          echo "IMAGE_REF=${IMAGE_REF}"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull build image
+        run: docker pull "$IMAGE_REF"
+
+      - name: Build AyuGram (arm64 Release)
+        run: |
+          set -o pipefail
+          EXITCODE=0
+          docker run --rm \
+            -u "$(id -u):$(id -g)" \
+            -e CONFIG=Release \
+            -e HOME=/tmp \
+            -e CMAKE_BUILD_PARALLEL_LEVEL=4 \
+            -e CFLAGS="-O3 -pipe -fPIC -fno-strict-aliasing -fexceptions -fasynchronous-unwind-tables -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -fhardened -Wno-hardened" \
+            -e CXXFLAGS="-O3 -pipe -fPIC -fno-strict-aliasing -fexceptions -fasynchronous-unwind-tables -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -fhardened -Wno-hardened" \
+            -e CARGO_PROFILE_RELEASE_LTO=off \
+            -e CARGO_PROFILE_RELEASE_DEBUG=none \
+            -e RUSTFLAGS="" \
+            -v "$PWD:/usr/src/tdesktop" \
+            "$IMAGE_REF" \
+            /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
+            -D TDESKTOP_API_ID=611335 \
+            -D TDESKTOP_API_HASH=d524b414d21f4d37f08684c1df41ac9c \
+            -D CMAKE_BUILD_TYPE=Release \
+            -D DESKTOP_APP_ENABLE_LTO=OFF \
+            -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
+            -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            2>&1 | tee build_output.txt || EXITCODE=$?
+          if [ "$EXITCODE" -ne 0 ]; then
+            echo "=== Build failed (exit $EXITCODE), last 120 lines ==="
+            tail -n 120 build_output.txt
+            exit "$EXITCODE"
+          fi
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-build-log
+          path: build_output.txt
+          retention-days: 7
+
+      - name: Verify and package portable archive
+        run: |
+          set -euo pipefail
+          OUT_DIR=""
+          for candidate in out/bin out/Release out; do
+            if [ -f "${candidate}/AyuGram" ]; then
+              OUT_DIR="$candidate"
+              break
+            fi
+          done
+          if [ -z "$OUT_DIR" ]; then
+            echo "ERROR: AyuGram binary not found under out/bin, out/Release, or out/"
+            find out -maxdepth 3 -type f -executable 2>/dev/null || true
+            exit 1
+          fi
+          echo "Found build output directory: $OUT_DIR"
+
+          STAGE="staging/AyuGram"
+          rm -rf staging
+          mkdir -p "$STAGE"
+          cp -p "${OUT_DIR}/AyuGram" "$STAGE/AyuGram"
+          strip "$STAGE/AyuGram"
+
+          if [ -f "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" ]; then
+            mkdir -p "$STAGE/TelegramHelpers"
+            # Do not re-strip: CMake already strips outside Debug before pinning its SHA-256 into AyuGram.
+            cp -p "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" "$STAGE/TelegramHelpers/TelegramWidgetHelper"
+          else
+            echo "WARNING: ${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper not found"
+          fi
+
+          if [ -f "${OUT_DIR}/Updater" ]; then
+            cp -p "${OUT_DIR}/Updater" "$STAGE/Updater"
+            strip "$STAGE/Updater"
+          fi
+
+          echo "=== Packaged files ==="
+          ls -lh "$STAGE" "$STAGE/TelegramHelpers" 2>/dev/null || ls -lh "$STAGE"
+          echo "=== ELF check ==="
+          file "$STAGE/AyuGram"
+          file "$STAGE/AyuGram" | grep -F "$EXPECTED_ELF"
+          if [ -f "$STAGE/TelegramHelpers/TelegramWidgetHelper" ]; then
+            file "$STAGE/TelegramHelpers/TelegramWidgetHelper"
+            file "$STAGE/TelegramHelpers/TelegramWidgetHelper" | grep -F "$EXPECTED_ELF"
+          fi
+          echo "=== Shared library dependencies ==="
+          ldd "$STAGE/AyuGram" || true
+          echo "=== Version string check (7.6.0) ==="
+          strings "$STAGE/AyuGram" | grep -m 3 -F "7.6.0" || echo "WARNING: literal 7.6.0 string not found via strings"
+
+          ARCHIVE="AyuGram-Linux-${ARCH}.tar.xz"
+          tar -cJf "$ARCHIVE" -C staging AyuGram
+          ls -lh "$ARCHIVE"
+          sha256sum "$ARCHIVE"
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AyuGram-Linux-arm64
+          path: AyuGram-Linux-arm64.tar.xz
+          if-no-files-found: error
+          retention-days: 7

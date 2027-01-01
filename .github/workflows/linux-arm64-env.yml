@@ -1,0 +1,112 @@
+name: Linux arm64 Build Env
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Optional Dockerfile build stage target (e.g. qt, ffmpeg, webrtc, tdesktop_rust); leave empty for full image'
+        required: false
+        type: string
+        default: ''
+  push:
+    branches: [ linux-build ]
+    paths:
+      - 'Telegram/build/docker/centos_env/**'
+      - '.github/workflows/linux-arm64-env.yml'
+
+concurrency:
+  group: linux-arm64-env-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-env:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+
+    steps:
+      - name: Free disk space
+        run: |
+          echo "=== Disk usage before cleanup ==="
+          df -h
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/lib/android \
+            /usr/share/swift \
+            /usr/share/miniconda \
+            /usr/local/share/boost
+          sudo apt-get clean
+          echo "=== Disk usage after cleanup ==="
+          df -h
+
+      - name: Configure 12 GB swap
+        run: |
+          if swapon --show=NAME --noheadings | grep -q '/swapfile'; then
+            echo "Swapfile already active."
+          else
+            sudo fallocate -l 12G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=12288 status=none
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
+          free -h
+          swapon --show
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute image metadata
+        run: |
+          IMAGE_BASE="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')/centos_env"
+          ENV_HASH=$(sha256sum \
+            Telegram/build/docker/centos_env/Dockerfile \
+            Telegram/build/docker/centos_env/gen_dockerfile.py \
+            | sha256sum | cut -c1-12)
+          {
+            echo "IMAGE_BASE=${IMAGE_BASE}"
+            echo "ENV_HASH=${ENV_HASH}"
+          } >> "$GITHUB_ENV"
+          echo "IMAGE_BASE=${IMAGE_BASE}"
+          echo "ENV_HASH=${ENV_HASH}"
+
+      - name: Render Release non-LTO Dockerfile
+        run: |
+          if ! python3 -c "import jinja2" 2>/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y python3-jinja2
+          fi
+          DEBUG= LTO= JOBS=4 python3 Telegram/build/docker/centos_env/gen_dockerfile.py \
+            > Telegram/build/docker/centos_env/Dockerfile.arm64
+          grep -n -E '^(ENV CFLAGS=|ENV CARGO_PROFILE_|ENV CMAKE_BUILD_PARALLEL_LEVEL=|RUN .*nasm)' \
+            Telegram/build/docker/centos_env/Dockerfile.arm64 || true
+          grep -n -C 1 'uname -m' Telegram/build/docker/centos_env/Dockerfile.arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push arm64 centos_env image
+        uses: docker/build-push-action@v6
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: Telegram/build/docker/centos_env
+          file: Telegram/build/docker/centos_env/Dockerfile.arm64
+          platforms: linux/arm64
+          target: ${{ inputs.target }}
+          push: ${{ inputs.target == '' }}
+          tags: |
+            ${{ env.IMAGE_BASE }}:arm64
+            ${{ env.IMAGE_BASE }}:arm64-${{ env.ENV_HASH }}
+          cache-from: type=registry,ref=${{ env.IMAGE_BASE }}:arm64-buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE_BASE }}:arm64-buildcache,mode=max
