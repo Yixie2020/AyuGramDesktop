@@ -516,7 +516,7 @@ void ActivateThisProcess() {
 }
 
 bool ScreenshotProtectionSupported() {
-	return true;
+	return false;
 }
 
 bool AmbientScreenshotProtectionSupported() {

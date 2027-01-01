@@ -206,7 +206,7 @@ PreviewWrap::PreviewWrap(
 	}, lifetime());
 	session->data().itemDataChanges(
 	) | rpl::on_next([=](not_null<HistoryItem*> item) {
-		if (item == _item) {
+		if (item == _item && _element) {
 			_element->itemDataChanged();
 		}
 	}, lifetime());

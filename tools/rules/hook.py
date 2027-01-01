@@ -42,7 +42,7 @@ LINUX_SUGGESTION = (
 INEFFECTIVE_HINT = re.compile(r"\bQt\s*::\s*(ImhDate|ImhTime)\b")
 HINT_SUGGESTION = (
     "Use Qt::ImhDigitsOnly | Qt::ImhNoPredictiveText for numeric date and time"
-    " fields. See .agents/shared/input-method-hints.md.")
+    " fields. See AGENTS.md.")
 STYLE_DURATION = re.compile(r"\b(\w*Duration)\s*:\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*;")
 STYLE_DURATION_SUGGESTION = (
     "Define animation durations as constexpr auto kName = crl::time(N);"

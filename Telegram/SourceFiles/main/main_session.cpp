@@ -77,6 +77,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_blocked_peers.h"
 #include "ayu/ayu_settings.h"
 
+
 namespace Main {
 namespace {
 
@@ -331,7 +332,6 @@ Session::Session(
 		appConfigRefreshed();
 	}, _lifetime);
 
-	InitializeBlockedPeers(this);
 	updates().simRestrictionChanges(
 	) | rpl::filter(
 		rpl::mappers::_1
@@ -340,6 +340,8 @@ Session::Session(
 		Wallet::CloseWallet(this);
 		Core::App().notifications().clearFromSession(this);
 	}, _lifetime);
+
+	InitializeBlockedPeers(this);
 }
 
 void Session::appConfigRefreshed() {

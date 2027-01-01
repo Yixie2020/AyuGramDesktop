@@ -22,6 +22,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtGui/QPainter>
 
+// AyuGram includes
+#include "ayu/features/filters/filters_controller.h"
+#include "ayu/features/message_shot/message_shot.h"
+#include "data/data_session.h"
+
+
 namespace HistoryView {
 
 bool Element::bubbleless() const {
@@ -294,7 +300,9 @@ int Message::keyboardSkip() const {
 }
 
 int Message::plainFooterHeight() const {
-	return (bubbleless() && hasCommentsButton())
+	return (bubbleless()
+		&& hasCommentsButton()
+		&& !AyuFeatures::MessageShot::isTakingShot())
 		? (st::mediaInBubbleSkip + st::historyCommentsButtonHeight)
 		: 0;
 }
@@ -303,8 +311,11 @@ QRect Message::plainCommentsGeometry() const {
 	const auto g = countGeometry();
 	const auto views = data()->Get<HistoryMessageViews>();
 	const auto limit = HistoryMessageViews::kMaxRecentRepliers;
+	const auto shown = [&](PeerId id) {
+		return !FiltersController::isBlocked(history()->owner().peer(id));
+	};
 	const auto count = views
-		? std::min(int(views->recentRepliers.size()), limit)
+		? std::min(int(ranges::count_if(views->recentRepliers, shown)), limit)
 		: 0;
 	const auto single = st::historyCommentsUserpics.size;
 	const auto shift = st::historyCommentsUserpics.shift;

@@ -399,17 +399,7 @@ void Launcher::initHighDpi() {
 
 int Launcher::exec() {
 	_arguments = readArguments();
-	auto arguments = _arguments.mid(1);
-	for (auto i = qsizetype(0); i < arguments.size(); ++i) {
-		if (arguments[i] == u"--"_q || arguments[i] == u"-sendpath"_q) {
-			break;
-		} else if (arguments[i] == u"-ghost"_q) {
-			cSetGhost(true);
-			arguments.removeAt(i);
-			--i;
-		}
-	}
-	auto request = Cli::ParseArguments(arguments);
+	auto request = Cli::ParseArguments(_arguments.mid(1));
 	if (const auto error = std::get_if<Cli::ParseError>(&request)) {
 		return Cli::PrintError(*error);
 	} else if (const auto help = std::get_if<Cli::Help>(&request)) {

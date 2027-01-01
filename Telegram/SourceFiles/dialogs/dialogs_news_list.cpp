@@ -1330,6 +1330,13 @@ void NewsList::refreshPeer(not_null<PeerData*> peer) {
 }
 
 void NewsList::removePeer(not_null<PeerData*> peer, Ui::NewsRow *keep) {
+	for (auto i = _filteredOut.begin(); i != _filteredOut.end();) {
+		if ((*i)->history()->peer == peer) {
+			i = _filteredOut.erase(i);
+		} else {
+			++i;
+		}
+	}
 	const auto matches = [&](const std::unique_ptr<Ui::NewsRow> &row) {
 		return (row.get() != keep) && (row->history()->peer == peer);
 	};
@@ -1468,7 +1475,6 @@ void NewsList::resetData() {
 	_readMetrics = nullptr;
 	_readMetricsQueued = false;
 	_timeTimer.cancel();
-	_pendingLive.clear();
 	_filteredOut.clear();
 	releaseDislikes();
 	_hidden.clear();

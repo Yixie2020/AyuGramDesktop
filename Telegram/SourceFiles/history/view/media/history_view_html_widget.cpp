@@ -26,14 +26,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat.h"
 #include "styles/style_tgw.h"
 
+#include <QtGui/QPainter>
+#include <QtGui/QGuiApplication>
+
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "styles/style_ayu_styles.h"
 
-#include <QtGui/QPainter>
-#include <QtGui/QGuiApplication>
 
 namespace HistoryView {
 namespace {

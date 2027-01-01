@@ -805,7 +805,10 @@ ChatWidget::ChatWidget(
 			}
 			if (action.options.scheduled) {
 				if (AyuSettings::ghost(&session()).isUseScheduledMessages()) {
-					_composeControls->cancelReplyMessage();
+					if (!action.options.skipComposerCleanup
+						&& !action.keepReply) {
+						_composeControls->cancelReplyMessage();
+					}
 				} else if (_topic) {
 					crl::on_main(this, [=, t = _topic] {
 						controller->showSection(

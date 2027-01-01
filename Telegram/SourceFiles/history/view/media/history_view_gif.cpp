@@ -1988,7 +1988,9 @@ bool Gif::fullFeaturedGrouped(RectParts sides) const {
 }
 
 CompactVideoStatus Gif::compactStatus(QRect geometry) const {
-	if (!_data->isVideoFile()
+	if (AyuFeatures::MessageShot::ignoreRender(
+			AyuFeatures::MessageShot::RenderPart::Date)
+		|| !_data->isVideoFile()
 		|| (_parent->context() == Context::MediaEditor)
 		|| (_spoiler && !_spoiler->revealed)
 		|| _realParent->isSending()
@@ -1997,7 +1999,9 @@ CompactVideoStatus Gif::compactStatus(QRect geometry) const {
 		|| _data->waitingForAlbum()) {
 		return {};
 	}
-	const auto remote = !dataLoaded() && !_data->loadedInMediaCache();
+	const auto remote = !dataLoaded()
+		&& !_data->loadedInMediaCache()
+		&& !AyuFeatures::MessageShot::isTakingShot();
 	return ComputeCompactVideoStatus(
 		geometry,
 		Ui::FormatDurationText(_data->duration() / 1000),

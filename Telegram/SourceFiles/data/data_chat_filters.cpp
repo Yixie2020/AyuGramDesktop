@@ -531,14 +531,14 @@ void ChatFilters::received(const QVector<MTPDialogFilter> &list) {
 	auto removed = base::take(_removed);
 	for (const auto &filter : list) {
 		auto parsed = ChatFilter::FromTL(filter, _owner);
-		auto pending = removed.take(parsed.id());
-		if (pending && **pending == parsed) {
-			_removed.emplace(parsed.id(), std::move(*pending));
-			continue;
-		}
 		if (settings.hideAllChatsFolder()
 			&& parsed.id() == 0
 			&& list.size() > 1) {
+			continue;
+		}
+		auto pending = removed.take(parsed.id());
+		if (pending && **pending == parsed) {
+			_removed.emplace(parsed.id(), std::move(*pending));
 			continue;
 		}
 		const auto b = begin(_list) + position;
@@ -1018,7 +1018,8 @@ bool ChatFilters::loaded() const {
 }
 
 bool ChatFilters::has() const {
-	return _list.size() > 1;
+	return (_list.size() > 1)
+		|| (!_list.empty() && _list.front().id());
 }
 
 rpl::producer<> ChatFilters::changed() const {

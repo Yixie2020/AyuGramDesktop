@@ -132,7 +132,10 @@ inline auto MakeBIO(const void *buf, int len) {
 }
 
 [[nodiscard]] bool HttpGoesAroundProxy() {
-	return IsAppLaunched() && App().settings().proxy().isMtprotoOnly();
+	// AyuGram: release builds have no MTP feed to use instead of HTTP.
+	return BuildIsCanary
+		&& IsAppLaunched()
+		&& App().settings().proxy().isMtprotoOnly();
 }
 
 class Checker : public base::has_weak_ptr {

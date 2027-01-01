@@ -74,6 +74,9 @@ QStringList UntranslocatedArguments(
 	if (options.testAgent) {
 		result << RestartName(Key::TestAgent);
 	}
+	if (options.ghost) {
+		result << RestartName(Key::Ghost);
+	}
 	if (options.scale) {
 		result << RestartName(Key::Scale) << QString::number(*options.scale);
 	}

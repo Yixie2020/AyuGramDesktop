@@ -3269,7 +3269,8 @@ void Updates::feedUpdate(const MTPUpdate &update) {
 
 	case mtpc_updateSimBindState: {
 		const auto &data = update.c_updateSimBindState();
-		const auto restricted = data.vstate().data().is_restricted();
+		// AyuGram's lib_tl makes is_restricted() always return false.
+		const auto restricted = data.vstate().data().is_ayuRestricted();
 		api().request(base::take(_simBindRequestId)).cancel();
 		if (!restricted) {
 			const auto startedPaused = base::take(_firstSimClear)

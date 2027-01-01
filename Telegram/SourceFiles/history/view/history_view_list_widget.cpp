@@ -772,6 +772,7 @@ ListWidget::ListWidget(
 		crl::on_main(this, [=] {
 			if (_viewsCapacity.empty()) {
 				for (const auto &view : _items) {
+					view->refreshReactions();
 					view->setPendingResize();
 				}
 				const auto old = _slice;
@@ -885,6 +886,7 @@ ListWidget::ListWidget(
 			forceClicked(globalPosition);
 		}, lifetime());
 	}
+
 	setupHighlightedMenuShortcut();
 }
 
@@ -4930,8 +4932,9 @@ void ListWidget::showContextMenu(
 
 	using namespace HistoryView::Reactions;
 	const auto desiredPosition = e->globalPos();
-	const auto reactItem = highlighted ? overItem : (_overElement
-		&& _overState.pointState != PointState::Outside)
+	const auto reactItem = highlighted
+		? overItem
+		: _overElement
 		? _overElement->data().get()
 		: nullptr;
 	auto reactionTop = std::optional<int>();

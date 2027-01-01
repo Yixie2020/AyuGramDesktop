@@ -1989,7 +1989,6 @@ void Message::draw(QPainter &p, PaintContext context) const {
 	if (deletedFade < 1.) {
 		p.setOpacity(savedOpacityForDeleted * deletedFade);
 	}
-
 	if (bubbleless()) {
 		paintCommentsButton(p, g, context);
 	}
@@ -2387,9 +2386,12 @@ void Message::draw(QPainter &p, PaintContext context) const {
 		p.restore();
 	}
 
-	paintPlainLines(p, context);
-	if (hasPlainNameLine()) {
-		paintNameLine(p, context);
+	{
+		const auto o = ScopedPainterOpacity(p, p.opacity() * deletedFade);
+		paintPlainLines(p, context);
+		if (hasPlainNameLine()) {
+			paintNameLine(p, context);
+		}
 	}
 
 	if (const auto reply = Get<Reply>()) {

@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ayu/ui/settings/settings_ayu_utils.h"
 
+
 namespace Settings {
 
 PreviewRow AbstractSectionFactory::buildPreview(

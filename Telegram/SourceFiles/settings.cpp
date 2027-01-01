@@ -27,7 +27,6 @@ bool gSendToMenu = false;
 bool gAutoUpdate = true;
 bool gSeenTrayTooltip = false;
 bool gRestartingUpdate = false, gRestarting = false, gRestartingToSettings = false;
-bool gGhost = false;
 int32 gLastUpdateCheck = 0;
 
 uint32 gConnectionsInSession = 1;

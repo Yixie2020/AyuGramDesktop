@@ -2208,7 +2208,8 @@ ShareBox::SubmitCallback ShareBox::DefaultForwardCallback(
 			auto actions = std::vector<Api::SendAction>();
 			actions.reserve(result.size());
 			for (const auto thread : result) {
-				actions.push_back(Api::SendAction(thread, options));
+				actions.push_back(
+					Api::SendAction::FromOutsideChat(thread, options));
 			}
 			return actions;
 		};

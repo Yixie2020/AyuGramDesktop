@@ -764,7 +764,6 @@ bool Photo::paintUserpicFrame(
 		if (AyuUserpic::ShouldOverrideShape(shape)) {
 			AyuUserpic::ApplyFrameRounding(
 				request,
-				_streamed->roundingCorners,
 				_streamed->roundingMask,
 				size);
 		} else if (forum) {
@@ -812,7 +811,12 @@ void Photo::paintUserpicFrame(
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
 		p.setBrush(context.st->msgServiceBg());
-		if (_parent->data()->history()->isForum()) {
+		const auto forum = _parent->data()->history()->isForum();
+		if (AyuUserpic::ShouldOverrideShape(forum
+			? Ui::PeerUserpicShape::Forum
+			: Ui::PeerUserpicShape::Circle)) {
+			AyuUserpic::PaintShape(p, QRectF(rect));
+		} else if (forum) {
 			const auto radius = int(std::min(width(), height())
 				* Ui::ForumUserpicRadiusMultiplier());
 			p.drawRoundedRect(rect, radius, radius);

@@ -502,7 +502,7 @@ void WriteCrashDumpDetails() {
 }
 
 bool ScreenshotProtectionSupported() {
-	return true;
+	return false;
 }
 
 bool AmbientScreenshotProtectionSupported() {

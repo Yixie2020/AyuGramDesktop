@@ -21,6 +21,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_dialogs.h"
 #include "styles/style_window.h"
 
+// AyuGram includes
+#include "ayu/ui/ayu_userpic.h"
+
+
 namespace Dialogs {
 namespace {
 
@@ -206,7 +210,7 @@ void LoadingSkeleton::paintRows(QPainter &p, QRect clip, float64 progress) {
 			y + row.padding.top(),
 			row.photoSize,
 			row.photoSize);
-		p.drawEllipse(photo);
+		AyuUserpic::PaintShape(p, QRectF(photo));
 		if (available > 0) {
 			const auto index = y / row.height;
 			const auto bar = [&](int top, double fraction) {

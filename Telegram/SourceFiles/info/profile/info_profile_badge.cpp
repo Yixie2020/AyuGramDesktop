@@ -22,10 +22,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_info.h"
 
+#include <QtGui/QPainter>
+
 // AyuGram includes
 #include "styles/style_ayu_icons.h"
 
-#include <QtGui/QPainter>
 
 namespace Info::Profile {
 namespace {

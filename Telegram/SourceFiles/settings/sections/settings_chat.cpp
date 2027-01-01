@@ -82,8 +82,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h"
 #include "styles/style_window.h"
 
-#include <QAction>
-
 // AyuGram includes
 #include "ayu/features/message_shot/message_shot.h"
 #include "window/themes/window_theme_preview.h"
@@ -2221,6 +2219,7 @@ void SetupDefaultThemes(
 				[=, path = scheme.path] { ToggleNightMode(path); keep();});
 		}
 	};
+
 	auto checks = base::flat_map<Type,not_null<Check*>>();
 	auto buttons = ranges::views::all(
 		kSchemesList
@@ -2306,6 +2305,7 @@ void SetupDefaultThemes(
 			updateMessageShotPalette(scheme->path);
 			return;
 		}
+
 		if (type == chosen()) {
 			return;
 		}

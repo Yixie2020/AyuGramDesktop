@@ -1770,7 +1770,8 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			p.fillRect(0, 0, fullWidth, st::searchedBarHeight, st::searchedBarBg);
 			p.setFont(st::searchedBarFont);
 			p.setPen(st::searchedBarFg);
-			Ui::DrawTextLeft(p,
+			Ui::DrawTextLeft(
+				p,
 				st::searchedBarPosition.x(),
 				st::searchedBarPosition.y(),
 				width(),
@@ -5197,6 +5198,7 @@ void InnerWidget::clearSearchResults(bool alsoPeerSearchResults) {
 	if (alsoPeerSearchResults) {
 		clearPeerSearchResults();
 		_idSearchResults.clear();
+		_idSearchSelected = _idSearchPressed = -1;
 	}
 	_searchResults.clear();
 	_searchResultsDropped = false;
@@ -5632,6 +5634,7 @@ void InnerWidget::idSearchReceived(
 	if (results.empty()) {
 		if (!_idSearchResults.empty()) {
 			_idSearchResults.clear();
+			_idSearchSelected = _idSearchPressed = -1;
 			refresh();
 		}
 		return;
@@ -5642,6 +5645,7 @@ void InnerWidget::idSearchReceived(
 	}
 
 	_idSearchResults.clear();
+	_idSearchSelected = _idSearchPressed = -1;
 	for (const auto &peer : results) {
 		_idSearchResults.push_back(
 			std::make_unique<PeerSearchResult>(peer));
@@ -5971,6 +5975,7 @@ void InnerWidget::clearMouseSelection(bool clearSelection) {
 			_communitySelected = -1;
 		} else if (_state == WidgetState::Filtered) {
 			_filteredSelected
+				= _idSearchSelected
 				= _peerSearchSelected
 				= _previewSelected
 				= _searchedSelected

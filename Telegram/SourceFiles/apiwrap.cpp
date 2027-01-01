@@ -632,18 +632,6 @@ void ApiWrap::toggleHistoriesArchived(
 				_session->data().histories().requestDialogEntry(history);
 			}
 		}
-		if (applied && success && !archived
-			&& AyuSettings::getInstance().hideAllChatsFolder()) {
-			if (const auto window = Core::App().activeWindow()) {
-				const auto controller = window->sessionController();
-				if (controller && &controller->session() == _session) {
-					const auto filters = &_session->data().chatsFilters();
-					const auto lookupId = filters->lookupId(
-						_session->premium() ? 0 : 1);
-					controller->setActiveChatsFilter(lookupId);
-				}
-			}
-		}
 		if (applied && !success && pinned) {
 			reloadPinnedDialogs(archived
 				? nullptr
@@ -662,9 +650,28 @@ void ApiWrap::toggleHistoriesArchived(
 	}).fail([=](const MTP::Error &error, mtpRequestId id) {
 		finish(id, false);
 	}).afterRequest(after).send();
+	const auto leaveArchive = [&]() -> Window::SessionController* {
+		if (archived || !AyuSettings::getInstance().hideAllChatsFolder()) {
+			return nullptr;
+		}
+		const auto window = Core::App().activeWindow();
+		const auto controller = window
+			? window->sessionController()
+			: nullptr;
+		return (controller
+			&& &controller->session() == _session
+			&& controller->openedFolder().current())
+			? controller
+			: nullptr;
+	}();
 	for (const auto &history : histories) {
 		pending[history] = id;
 		move(history, archived);
+	}
+	if (leaveArchive) {
+		leaveArchive->setActiveChatsFilter(
+			_session->data().chatsFilters().lookupId(
+				_session->premium() ? 0 : 1));
 	}
 	if (pinned) {
 		_session->data().notifyPinnedDialogsOrderUpdated();
@@ -4256,14 +4263,27 @@ FullMsgId ApiWrap::forwardMessages(
 		Fn<void(const MessageIdsList&)> sentCallback) {
 	Expects(!draft.items.empty());
 
-	if (AyuForward::isFullAyuForwardNeeded(draft.items.front())) {
-		AyuForward::forwardMessages(_session, { action }, draft);
-		if (sentCallback) {
-			sentCallback({});
+	const auto fullAyuForward = AyuForward::isFullAyuForwardNeeded(
+		draft.items.front());
+	if (fullAyuForward || AyuForward::isAyuForwardNeeded(draft.items)) {
+		const auto send = [=](const Data::ResolvedForwardDraft &draft) {
+			if (fullAyuForward) {
+				AyuForward::forwardMessages(_session, { action }, draft);
+			} else {
+				AyuForward::intelligentForward(_session, { action }, draft);
+			}
+		};
+		const auto owner = &_session->data();
+		if (const auto batch = owner->histories().collectingPaidSend(
+				action.history->peer->id)) {
+			const auto ids = owner->itemsToIds(draft.items);
+			const auto options = draft.options;
+			batch->postpone([=] {
+				send({ owner->idsToItems(ids), options });
+			});
+		} else {
+			send(draft);
 		}
-		return {};
-	} else if (AyuForward::isAyuForwardNeeded(draft.items)) {
-		AyuForward::intelligentForward(_session, { action }, draft);
 		if (sentCallback) {
 			sentCallback({});
 		}
@@ -4484,8 +4504,10 @@ FullMsgId ApiWrap::forwardMessages(
 			if (shared) {
 				++shared->requestsLeft;
 			}
+			auto musicAction = action;
+			applyGhostScheduling(musicAction, QString());
 			Api::ForwardSavedMusic(
-				action,
+				musicAction,
 				item,
 				[=](bool success) {
 					if (success && shared && !--shared->requestsLeft) {
@@ -4696,11 +4718,10 @@ void ApiWrap::sendVoiceMessage(
 		});
 		return;
 	}
-	auto scheduledAction = action;
-	applyGhostScheduling(scheduledAction, QString(), 17);
-	const auto to = FileLoadTaskOptions(scheduledAction);
-	_transcribes->whenSent(std::move(transcription), scheduledAction, [=](
+	_transcribes->whenSent(std::move(transcription), action, [=](
 			HistoryTranscription transcription) {
+		auto scheduledAction = action;
+		applyGhostScheduling(scheduledAction, QString(), 17);
 		_fileLoader->addTask(
 			std::make_unique<FileLoadTask>(FileLoadTask::VoiceArgs{
 				.session = &session(),
@@ -4709,7 +4730,7 @@ void ApiWrap::sendVoiceMessage(
 				.waveform = waveform,
 				.video = video,
 				.videoSource = videoSource,
-				.to = to,
+				.to = FileLoadTaskOptions(scheduledAction),
 				.transcription = std::move(transcription),
 			}));
 	});
@@ -5960,7 +5981,10 @@ void ApiWrap::sendMediaWithRandomId(
 		Api::SendOptions options,
 		uint64 randomId,
 		Fn<void(bool)> done) {
-	applyGhostScheduling(_session, options);
+	if (!options.groupEphemeralFileReply
+		&& !options.groupEphemeralFileCommand.value_or(false)) {
+		applyGhostScheduling(_session, options);
+	}
 	if (options.welcomeTemplate) {
 		const auto owned = _session->welcomeMessages().owns(item);
 		if (owned) {

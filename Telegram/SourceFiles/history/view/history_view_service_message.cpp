@@ -1223,7 +1223,8 @@ void EmptyPainter::paint(
 			rect);
 		p.setPen(st->msgServiceFg());
 		p.setFont(st::msgServiceFont->f);
-		Ui::DrawTextLeft(p,
+		Ui::DrawTextLeft(
+			p,
 			rect.left() + st::msgPadding.left(),
 			rect.top() + st::msgServicePadding.top(),
 			width,

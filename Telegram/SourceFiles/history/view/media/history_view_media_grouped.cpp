@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 #include "ayu/features/message_shot/message_shot.h"
 
+
 namespace HistoryView {
 namespace {
 
@@ -81,7 +82,9 @@ GroupedMedia::GroupedMedia(
 	const std::vector<std::unique_ptr<Data::Media>> &medias)
 : Media(parent) {
 	for (const auto &media : medias | ranges::views::take(kMaxSize)) {
-		appendPart(media.get(), int(_parts.size()));
+		if (media) {
+			appendPart(media.get(), int(_parts.size()));
+		}
 	}
 
 	Ensures(!_parts.empty());
@@ -94,8 +97,10 @@ GroupedMedia::GroupedMedia(
 	const auto count = std::min(int(items.size()), kMaxSize);
 	for (auto i = 0; i != count; ++i) {
 		const auto item = items[i];
-		if (item->media()
-			&& item->computeUnavailableReason().isEmpty()) {
+		if (!item->media()) {
+			continue; // AyuGram: fix ebe44780-7c8b-4964-ba31-b747c947254f
+		}
+		if (item->computeUnavailableReason().isEmpty()) {
 			appendPart(item->media(), i);
 		}
 	}

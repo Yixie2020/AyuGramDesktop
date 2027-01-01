@@ -31,6 +31,7 @@ struct StartupOptions {
 	bool autoStart = false;
 	bool startInTray = false;
 	bool noUpdate = false;
+	bool ghost = false;
 	bool untranslocated = false;
 };
 

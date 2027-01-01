@@ -3759,9 +3759,9 @@ void VoiceRecordBar::stopRecording(StopType type, bool ttlBeforeHide) {
 					: 0),
 			};
 			const auto voice = _data;
-			const auto transcription
-				= std::make_shared<rpl::producer<HistoryTranscription>>(
-					(resolve && !_resumeTailLost) ? resolve() : nullptr);
+			using Transcription = rpl::producer<HistoryTranscription>;
+			const auto transcription = std::make_shared<Transcription>(
+				(resolve && !_resumeTailLost) ? resolve() : Transcription());
 			const auto sent = std::make_shared<bool>(false);
 			auto send = crl::guard(this, [=](Fn<void()> &&close) {
 				if (std::exchange(*sent, true)) {
@@ -3898,9 +3898,10 @@ void VoiceRecordBar::requestToSendWithOptions(Api::SendOptions options) {
 		}
 		const auto data = _data;
 		const auto video = _recordingVideo;
+		const auto preview = base::make_weak(_listen);
 		const auto liveText = _resumeTailLost ? nullptr : _liveText.get();
-		const auto transcription
-			= std::make_shared<rpl::producer<HistoryTranscription>>(
+		const auto transcription = std::make_shared<
+			rpl::producer<HistoryTranscription>>(
 				VoiceTranscription(_recognizer, liveText)());
 		const auto sent = std::make_shared<bool>(false);
 		auto send = crl::guard(this, [=](Fn<void()> &&close) {
@@ -3915,7 +3916,7 @@ void VoiceRecordBar::requestToSendWithOptions(Api::SendOptions options) {
 				.video = video,
 				.videoSource = { data.videoSource, data.shapes },
 				.outdated = [=] { return *deleted || *outdated; },
-				.preview = base::make_weak(_listen),
+				.preview = preview,
 				.transcription = std::move(*transcription),
 			});
 			close();
@@ -4208,7 +4209,9 @@ bool VoiceRecordBar::createVideoRecorder() {
 	const auto shapesAllowed = _show->session().appConfig().get<bool>(
 		u"round_video_rectangle_allowed"_q,
 		false);
-	const auto locked = shapesAllowed && !_show->session().premium();
+	const auto premium = bool(_show->session().user()->flags()
+		& UserDataFlag::Premium); // AyuGram: ignore local premium
+	const auto locked = shapesAllowed && !premium;
 	const auto hiding = [=](not_null<Ui::RoundVideoRecorder*> which) {
 		if (_videoRecorder.get() == which) {
 			_videoHiding.push_back(base::take(_videoRecorder));

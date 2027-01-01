@@ -35,10 +35,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_widgets.h"
 
+#include <QtGui/QPainter>
+
 // AyuGram includes
 #include "ayu/features/filters/filters_controller.h"
 
-#include <QtGui/QPainter>
 
 namespace HistoryView::Reactions {
 namespace {

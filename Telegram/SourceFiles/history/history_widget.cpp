@@ -1355,7 +1355,15 @@ HistoryWidget::HistoryWidget(
 		const auto cancelSent = [&] {
 			const auto draft = _history->localDraft({}, {});
 			const auto shown = (_replyTo || !draft) ? _replyTo : draft->reply;
-			const auto matches = (shown.messageId == action.replyTo.messageId);
+			const auto sent = action.replyTo.messageId;
+			const auto item = session().data().message(shown.messageId);
+
+			// AyuGram: the id of a deleted message is dropped before sending.
+			const auto deletedDropped = item
+				&& item->isDeleted()
+				&& (sent.peer == shown.messageId.peer)
+				&& (!sent.msg || sent.msg == action.replyTo.topicRootId);
+			const auto matches = (shown.messageId == sent) || deletedDropped;
 			const auto cancelledReply = (matches || lastKeyboardUsed)
 				&& cancelReply(lastKeyboardUsed);
 			const auto cancelledSuggest
@@ -1365,11 +1373,13 @@ HistoryWidget::HistoryWidget(
 		};
 		if (action.replaceMediaOf) {
 		} else if (action.options.scheduled) {
-			if (!action.keepReply) {
+			const auto &ghost = AyuSettings::ghost(&controller->session());
+			const auto byGhost = ghost.isUseScheduledMessages();
+			if (!action.keepReply
+				&& !(byGhost && action.options.skipComposerCleanup)) {
 				cancelSent();
 			}
-			const auto &ghost = AyuSettings::ghost(&controller->session());
-			if (!ghost.isUseScheduledMessages()) {
+			if (!byGhost) {
 				crl::on_main(this, [=, history = action.history] {
 					controller->showSection(
 						std::make_shared<HistoryView::ScheduledMemento>(history));
@@ -11990,6 +12000,7 @@ void HistoryWidget::messageShotSelected() {
 
 	AyuFeatures::MessageShot::Wrapper(
 		_list.data(),
+		controller(),
 		[=] { clearSelected(); });
 }
 

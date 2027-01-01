@@ -3399,11 +3399,11 @@ void StickersListWidget::mouseReleaseEvent(QMouseEvent *e) {
 				showStickerSetBox(document, set.id);
 			} else {
 				const auto &settings = AyuSettings::getInstance();
-				const auto fromStickerSet = (set.set != nullptr);
 				const auto from = messageSentAnimationInfo(
 					sticker->section,
 					sticker->index,
 					document);
+				const auto fromStickerSet = (set.set != nullptr);
 				const auto sendStickerCallback = crl::guard(this, [=] {
 					_chosen.fire({
 						.document = document,

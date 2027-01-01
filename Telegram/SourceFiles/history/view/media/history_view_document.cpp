@@ -47,12 +47,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_style.h"
 #include "styles/style_dialogs.h"
 
+#include <QtGui/QPaintEngine>
+
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/features/message_shot/message_shot.h"
 #include "ayu/utils/metadata_parsers.h"
 
-#include <QtGui/QPaintEngine>
 
 namespace HistoryView {
 namespace {
@@ -598,9 +599,6 @@ Document::Document(
 }
 
 Document::~Document() {
-	if (const auto lifetime = base::take(_ttlLifetime)) {
-		lifetime->destroy();
-	}
 	if (_dataMedia) {
 		_data->owner().keepAlive(base::take(_dataMedia));
 		_parent->checkHeavyPart();

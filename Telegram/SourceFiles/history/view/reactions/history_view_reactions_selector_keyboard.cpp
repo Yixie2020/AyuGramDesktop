@@ -26,6 +26,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QPainter>
 #include <QtWidgets/QApplication>
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+#include "ayu/ui/context_menu/context_menu.h"
+#include "ayu/utils/qt_key_modifiers_extended.h"
+#include "data/data_peer.h"
+#include "history/history.h"
+
+
 namespace HistoryView::Reactions {
 
 void Selector::enableMenuKeyboardNavigation() {

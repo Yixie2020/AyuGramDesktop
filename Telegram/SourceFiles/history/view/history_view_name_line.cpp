@@ -30,14 +30,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
 
+// AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/features/message_shot/message_shot.h"
+#include "styles/style_ayu_icons.h"
+
 
 namespace HistoryView {
 namespace {
 
-constexpr auto kPlayStatusLimit = 2;
+constexpr auto kPlayStatusLimit = 12;
 constexpr auto kNameLineTagBgOpacity = 0.12;
+
+[[nodiscard]] bool ShowsChannelIcon(const RightBadge *badge) {
+	return badge
+		&& badge->channel
+		&& AyuSettings::getInstance().replaceBottomInfoWithIcons();
+}
 
 } // namespace
 
@@ -307,7 +316,12 @@ Message::NameLineLayout Message::nameLineLayout() const {
 		: st::dialogsPremiumIcon.icon.width());
 
 	const auto badge = Get<RightBadge>();
-	const auto pill = (badge && !badge->tag.isEmpty())
+	const auto pill = ShowsChannelIcon(badge)
+		? BadgePillGeometry{
+			.width = st::inChannelBadgeIcon.width(),
+			.height = st::inChannelBadgeIcon.height(),
+		}
+		: (badge && !badge->tag.isEmpty())
 		? ComputeBadgePillGeometry(badge, st::nameLineTagMaxWidth)
 		: BadgePillGeometry();
 	const auto boostsWidth = (badge && !badge->boosts.isEmpty())
@@ -409,7 +423,9 @@ void Message::paintNameLine(QPainter &p, const PaintContext &context) const {
 			guestChat->text);
 	}
 	if (const auto badge = Get<RightBadge>()) {
-		if (!layout.tag.isEmpty()) {
+		if (!layout.tag.isEmpty() && ShowsChannelIcon(badge)) {
+			stm->channelBadgeIcon.paint(p, layout.tag.topLeft(), width());
+		} else if (!layout.tag.isEmpty()) {
 			PaintBadgePill(
 				p,
 				badge,

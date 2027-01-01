@@ -384,6 +384,7 @@ ParseResult ParseArguments(const QStringList &arguments) {
 	options.autoStart = has(Key::AutoStart);
 	options.startInTray = has(Key::StartInTray);
 	options.noUpdate = has(Key::NoUpdate);
+	options.ghost = has(Key::Ghost);
 	options.untranslocated = has(Key::Untranslocated);
 	if (!targets.isEmpty()) {
 		result.action = Open{ std::move(targets) };
@@ -476,6 +477,9 @@ QString LogSummary(const Launch &launch) {
 	}
 	if (options.noUpdate) {
 		parts << u"noupdate"_q;
+	}
+	if (options.ghost) {
+		parts << u"ghost"_q;
 	}
 	if (options.scale) {
 		parts << u"scale"_q;

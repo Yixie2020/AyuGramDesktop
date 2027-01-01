@@ -148,13 +148,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_iv.h"
 #include "styles/style_layers.h"
 
+#include <QtGui/QGuiApplication>
+#include <QtGui/QWindow>
+
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/features/forward/ayu_forward.h"
 #include "data/data_ai_compose_tones.h"
 
-#include <QtGui/QGuiApplication>
-#include <QtGui/QWindow>
 
 namespace HistoryView {
 namespace {
@@ -1378,6 +1379,7 @@ ComposeControls::ComposeControls(
 				updateControlsGeometry(_wrap->size());
 			} else if (_scheduled && !hasScheduled) {
 				_scheduled = nullptr;
+				updateControlsGeometry(_wrap->size());
 			}
 		}, _wrap->lifetime());
 	}

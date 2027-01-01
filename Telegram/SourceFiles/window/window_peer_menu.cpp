@@ -3284,8 +3284,11 @@ base::weak_qptr<Ui::BoxContent> ShowForwardMessagesBox(
 				return;
 			} else if (!count || forum || monoforum || community) {
 				if (base::IsCtrlPressed() || base::IsShiftPressed()) {
-					delegate()->peerListSetRowChecked(row, !row->checked());
-					_selectionChanges.fire({});
+					const auto checked = !row->checked();
+					delegate()->peerListSetRowChecked(row, checked);
+					if (checked) {
+						_selectionChanges.fire({});
+					}
 				} else {
 					ChooseRecipientBoxController::rowClicked(row);
 				}

@@ -39,6 +39,29 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ayu/ayu_settings.h"
 
 
+@interface GhostModeMenuDelegate : NSObject<NSMenuDelegate> {
+@public
+	Fn<void()> aboutToShow;
+}
+
+@end // @interface GhostModeMenuDelegate
+
+@implementation GhostModeMenuDelegate
+
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+	Core::Sandbox::Instance().customEnterFromEventLoop(aboutToShow);
+}
+
+// Otherwise AppKit updates the menu on each Cmd+key press.
+- (BOOL)menuHasKeyEquivalent:(NSMenu *)menu
+		forEvent:(NSEvent *)event
+		target:(id *)target
+		action:(SEL *)action {
+	return NO;
+}
+
+@end // @implementation GhostModeMenuDelegate
+
 namespace Platform {
 namespace {
 
@@ -58,7 +81,7 @@ struct ComputedState {
 	bool showTelegramEnabled = false;
 	Ui::MarkdownEnabledState markdown;
 
-	bool ghostDisabled = false;
+	bool ghostEnabled = false;
 	bool ghostModeActive = false;
 	bool readOnInteract = false;
 	bool scheduleMessages = false;
@@ -82,14 +105,13 @@ private:
 	void checkForUpdates(not_null<Window::Controller*> window);
 	void buildFileMenu(NSMenu *file);
 	void buildEditMenu(NSMenu *edit);
-	void buildGhostModeMenu(NSMenu *menu);
+	void buildGhostModeMenu(NSMenu *ghostMode);
 	void buildWindowMenu(NSMenu *window);
 	void retranslate();
 	void ensureLanguageBound();
 	void recomputeState();
 	[[nodiscard]] bool clipboardHasText();
 	[[nodiscard]] Window::Controller *resolveActiveWindow() const;
-
 	[[nodiscard]] GhostModeAccountSettings *resolveGhostSettings() const;
 
 	template <typename Callback>
@@ -147,10 +169,10 @@ private:
 	NSMenuItem *_clearFormat = nullptr;
 
 	NSMenu *_ghostModeMenu = nullptr;
+	GhostModeMenuDelegate *_ghostModeDelegate = nullptr;
 	NSMenuItem *_ghostMode = nullptr;
 	NSMenuItem *_readOnInteract = nullptr;
 	NSMenuItem *_scheduleMessages = nullptr;
-	id _menuTrackingObserver = nil;
 
 	NSPasteboard *_pasteboard = nullptr;
 	int _pasteboardChangeCount = -1;
@@ -308,13 +330,16 @@ void Manager::retranslate() {
 	_monospace.title = tr::lng_menu_formatting_monospace(
 		tr::now).toNSString();
 	_clearFormat.title = tr::lng_menu_formatting_clear(tr::now).toNSString();
+
 	SetMenuTitle(_ghostModeMenu, tr::ayu_CategoryGhostMode(tr::now));
 	const auto ghost = resolveGhostSettings();
-	_ghostMode.title = (ghost && ghost->isGhostModeActive()
+	_ghostMode.title = ((ghost && ghost->isGhostModeActive())
 		? tr::ayu_DisableGhostMode(tr::now)
 		: tr::ayu_EnableGhostMode(tr::now)).toNSString();
-	_readOnInteract.title = tr::ayu_MarkReadAfterAction(tr::now).toNSString();
-	_scheduleMessages.title = tr::ayu_UseScheduledMessages(tr::now).toNSString();
+	_readOnInteract.title = tr::ayu_MarkReadAfterAction(
+		tr::now).toNSString();
+	_scheduleMessages.title = tr::ayu_UseScheduledMessages(
+		tr::now).toNSString();
 }
 
 void Manager::ensureLanguageBound() {
@@ -406,7 +431,7 @@ void Manager::recomputeState() {
 		.newChannelEnabled = active && !support,
 		.showTelegramEnabled = !widget->isActive(),
 		.markdown = markdownState,
-		.ghostDisabled = (ghost == nullptr),
+		.ghostEnabled = (ghost != nullptr),
 		.ghostModeActive = ghost && ghost->isGhostModeActive(),
 		.readOnInteract = ghost && ghost->markReadAfterAction(),
 		.scheduleMessages = ghost && ghost->useScheduledMessages(),
@@ -446,18 +471,17 @@ void Manager::recomputeState() {
 		enabled(Field::kTagPre) && enabled(Field::kTagCode));
 	SetMenuActionEnabled(_clearFormat, !markdownState.disabled());
 
-	SetMenuActionEnabled(_ghostMode, !next.ghostDisabled);
-	SetMenuActionEnabled(_readOnInteract, !next.ghostDisabled);
-	SetMenuActionEnabled(_scheduleMessages, !next.ghostDisabled);
+	const auto state = [](bool checked) {
+		return checked ? NSControlStateValueOn : NSControlStateValueOff;
+	};
+	SetMenuActionEnabled(_ghostMode, next.ghostEnabled);
+	SetMenuActionEnabled(_readOnInteract, next.ghostEnabled);
+	SetMenuActionEnabled(_scheduleMessages, next.ghostEnabled);
 	_ghostMode.title = (next.ghostModeActive
 		? tr::ayu_DisableGhostMode(tr::now)
 		: tr::ayu_EnableGhostMode(tr::now)).toNSString();
-	_readOnInteract.state = next.readOnInteract
-		? NSControlStateValueOn
-		: NSControlStateValueOff;
-	_scheduleMessages.state = next.scheduleMessages
-		? NSControlStateValueOn
-		: NSControlStateValueOff;
+	_readOnInteract.state = state(next.readOnInteract);
+	_scheduleMessages.state = state(next.scheduleMessages);
 }
 
 void Manager::checkForUpdates(not_null<Window::Controller*> window) {
@@ -531,7 +555,7 @@ void Manager::buildAppleMenu(NSMenu *main) {
 		NSApp.servicesMenu = _services.submenu;
 	}
 	[main addItem:[NSMenuItem separatorItem]];
-	_hide = [main addItemWithTitle:@"Hide Telegram"
+	_hide = [main addItemWithTitle:@"Hide AyuGram"
 		action:@selector(hide:)
 		keyEquivalent:@"h"];
 	_hideOthers = [main addItemWithTitle:@"Hide Others"
@@ -543,7 +567,7 @@ void Manager::buildAppleMenu(NSMenu *main) {
 		action:@selector(unhideAllApplications:)
 		keyEquivalent:@""];
 	[main addItem:[NSMenuItem separatorItem]];
-	_quit = [main addItemWithTitle:@"Quit Telegram"
+	_quit = [main addItemWithTitle:@"Quit AyuGram"
 		action:@selector(terminate:)
 		keyEquivalent:@"q"];
 }
@@ -606,33 +630,39 @@ void Manager::buildEditMenu(NSMenu *edit) {
 	}
 }
 
-void Manager::buildGhostModeMenu(NSMenu *menu) {
-	_ghostMode = AddMenuAction(menu, @"Enable Ghost", [this] {
-		if (const auto ghost = resolveGhostSettings()) {
-			ghost->setGhostModeEnabled(!ghost->isGhostModeActive());
-		}
-		requestUpdate();
-	});
-	[menu addItem:[NSMenuItem separatorItem]];
-	_readOnInteract = AddMenuAction(menu, @"Read on Interact", [this] {
-		if (const auto ghost = resolveGhostSettings()) {
-			const auto enabled = !ghost->markReadAfterAction();
-			ghost->setMarkReadAfterAction(enabled);
-			if (enabled) {
-				ghost->setUseScheduledMessages(false);
+void Manager::buildGhostModeMenu(NSMenu *ghostMode) {
+	_ghostModeDelegate = [[GhostModeMenuDelegate alloc] init];
+	_ghostModeDelegate->aboutToShow = [this] {
+		ensureLanguageBound();
+		recomputeState();
+	};
+	ghostMode.delegate = _ghostModeDelegate;
+
+	const auto add = [&](NSString *title, auto callback) {
+		return AddMenuAction(ghostMode, title, [this, callback] {
+			if (const auto ghost = resolveGhostSettings()) {
+				callback(ghost);
 			}
-		}
-		requestUpdate();
+			requestUpdate();
+		});
+	};
+	_ghostMode = add(@"Enable Ghost", [](auto ghost) {
+		ghost->setGhostModeEnabled(!ghost->isGhostModeActive());
 	});
-	_scheduleMessages = AddMenuAction(menu, @"Schedule Messages", [this] {
-		if (const auto ghost = resolveGhostSettings()) {
-			const auto enabled = !ghost->useScheduledMessages();
-			ghost->setUseScheduledMessages(enabled);
-			if (enabled) {
-				ghost->setMarkReadAfterAction(false);
-			}
+	[ghostMode addItem:[NSMenuItem separatorItem]];
+	_readOnInteract = add(@"Read on Interact", [](auto ghost) {
+		const auto enabled = !ghost->markReadAfterAction();
+		ghost->setMarkReadAfterAction(enabled);
+		if (enabled) {
+			ghost->setUseScheduledMessages(false);
 		}
-		requestUpdate();
+	});
+	_scheduleMessages = add(@"Schedule Messages", [](auto ghost) {
+		const auto enabled = !ghost->useScheduledMessages();
+		ghost->setUseScheduledMessages(enabled);
+		if (enabled) {
+			ghost->setMarkReadAfterAction(false);
+		}
 	});
 }
 
@@ -664,7 +694,7 @@ void Manager::buildWindowMenu(NSMenu *window) {
 	_newGroup = add(@"New Group", [](auto sc) { sc->showNewGroup(); });
 	_newChannel = add(@"New Channel", [](auto sc) { sc->showNewChannel(); });
 	[window addItem:[NSMenuItem separatorItem]];
-	_showTelegram = AddMenuAction(window, @"Show Telegram", [this] {
+	_showTelegram = AddMenuAction(window, @"Show AyuGram", [this] {
 		if (const auto w = resolveActiveWindow()) {
 			w->widget()->showFromTray();
 		}
@@ -678,10 +708,8 @@ void Manager::buildMenu() {
 	buildFileMenu(_file);
 	_edit = AddSubmenu(_menuBar, @"Edit");
 	buildEditMenu(_edit);
-
 	_ghostModeMenu = AddSubmenu(_menuBar, @"Ghost Mode");
 	buildGhostModeMenu(_ghostModeMenu);
-
 	_window = AddSubmenu(_menuBar, @"Window");
 	buildWindowMenu(_window);
 	NSApp.windowsMenu = _window;
@@ -702,19 +730,9 @@ void Manager::create() {
 		}
 		recomputeState();
 	});
-	_menuTrackingObserver = [[NSNotificationCenter defaultCenter]
-		addObserverForName:NSMenuDidBeginTrackingNotification
-		object:_menuBar
-		queue:nil
-		usingBlock:^(NSNotification *) {
-			ensureLanguageBound();
-			recomputeState();
-		}];
 }
 
 void Manager::destroy() {
-	[[NSNotificationCenter defaultCenter] removeObserver:_menuTrackingObserver];
-	_menuTrackingObserver = nil;
 	_scheduledUpdate.reset();
 	_updateCheck.destroy();
 	_lifetime.destroy();
@@ -723,10 +741,13 @@ void Manager::destroy() {
 	if (NSApp.mainMenu == _menuBar) {
 		NSApp.mainMenu = nil;
 	}
+	_ghostModeMenu.delegate = nil;
+	[_ghostModeDelegate release];
+	_ghostModeDelegate = nullptr;
 	[_menuBar release];
 	_menuBar = nullptr;
 	_services = _hide = _hideOthers = _showAll = _quit = nullptr;
-	_file = _edit = _window = nullptr;
+	_file = _edit = _ghostModeMenu = _window = nullptr;
 	_languageBound = false;
 	_checkForUpdates = nullptr;
 	_about = _preferences = _logout = _undo = _redo = _cut = _copy
@@ -735,7 +756,6 @@ void Manager::destroy() {
 		= _emoji = _bold = _italic = _underline
 		= _strikeOut = _blockquote = _monospace = _clearFormat
 		= nullptr;
-	_ghostModeMenu = nullptr;
 	_ghostMode = _readOnInteract = _scheduleMessages = nullptr;
 	_pasteboard = nullptr;
 	_pasteboardChangeCount = -1;

@@ -56,11 +56,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_tgw.h"
 
+#include <QtCore/QCoreApplication>
+
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "styles/style_ayu_styles.h"
 
-#include <QtCore/QCoreApplication>
 
 namespace Info::Profile {
 namespace {

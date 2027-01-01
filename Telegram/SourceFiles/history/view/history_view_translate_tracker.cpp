@@ -98,8 +98,18 @@ void TranslateTracker::setup() {
 	const auto peer = _history->peer;
 	peer->updateFull();
 
+	const auto channel = peer->asChannel();
+	auto autoTranslationValue = (channel
+		? (channel->flagsValue() | rpl::type_erased)
+		: rpl::single(Data::Flags<ChannelDataFlags>::Change({}, {}))
+		) | rpl::map([=](Data::Flags<ChannelDataFlags>::Change data) {
+		return (data.value & ChannelDataFlag::AutoTranslation);
+	}) | rpl::distinct_until_changed();
+
 	_tracking = rpl::combine(
 		Core::App().settings().translateChatEnabledValue(),
+		Data::AmPremiumValue(&_history->session()),
+		std::move(autoTranslationValue),
 		rpl::single(
 			rpl::empty
 		) | rpl::then(_history->session().changes().realtimeHistoryUpdates(
@@ -109,6 +119,8 @@ void TranslateTracker::setup() {
 		}) | rpl::to_empty)
 	) | rpl::map([=](
 			bool enabled,
+			bool,
+			const auto &,
 			rpl::empty_value) {
 		return _history->newsTranslateTo()
 			? Tracking::News

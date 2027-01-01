@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 // AyuGram includes
 #include "ui/effects/animations.h"
 
+
 class QPainter;
 
 namespace Data {

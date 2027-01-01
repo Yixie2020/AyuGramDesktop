@@ -112,6 +112,8 @@ private:
 	void layoutDateText();
 	void fitDateText();
 	[[nodiscard]] QString dateText(bool compact) const;
+	[[nodiscard]] bool showsEditedIcon(bool compact) const;
+	[[nodiscard]] int editedIconWidth(bool compact) const;
 	void layoutViewsText();
 	void layoutRepliesText();
 	void layoutForwardsText();

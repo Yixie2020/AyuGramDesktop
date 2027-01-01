@@ -1553,7 +1553,6 @@ void TranslationControls::checkHighlight(
 	window->checkHighlightControl(
 		u"language/do-not-translate"_q,
 		skipLanguages.data());
-	window->checkHighlightControl(u"language/platform"_q, platform.data());
 }
 
 TranslationControls SetupTranslationControls(
@@ -1576,22 +1575,16 @@ TranslationControls SetupTranslationControls(
 		Core::App().saveSettingsDelayed();
 	}, translateEnabled->lifetime());
 
-	auto platform = (Ui::SettingsButton*)nullptr;
-
 	using namespace rpl::mappers;
-	const auto turnOff = container->lifetime()
-		.make_state<rpl::event_stream<bool>>();
 	auto premium = rpl::single(true);
 	const auto translateChat = container->add(object_ptr<Ui::SettingsButton>(
 		container,
 		tr::lng_translate_settings_chat(),
 		st::settingsButtonNoIconLocked
-	))->toggleOn(rpl::merge(
-		rpl::combine(
-			Core::App().settings().translateChatEnabledValue(),
-			rpl::duplicate(premium),
-			_1 && _2),
-		turnOff->events()));
+	))->toggleOn(rpl::combine(
+		Core::App().settings().translateChatEnabledValue(),
+		rpl::duplicate(premium),
+		_1 && _2));
 	std::move(premium) | rpl::on_next([=](bool value) {
 		translateChat->setToggleLocked(!value);
 	}, translateChat->lifetime());
@@ -1632,7 +1625,7 @@ TranslationControls SetupTranslationControls(
 	});
 	Ui::AddSkip(container);
 	Ui::AddDividerText(container, tr::lng_translate_settings_about());
-	return { translateEnabled, translateChat, translateSkip.get(), platform };
+	return { translateEnabled, translateChat, translateSkip.get() };
 }
 
 void LanguageBox::keyPressEvent(QKeyEvent *e) {

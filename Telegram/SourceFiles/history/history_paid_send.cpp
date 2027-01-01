@@ -18,6 +18,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_account.h"
 #include "window/window_undo_toast.h"
 
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+
+
 namespace HistoryView {
 namespace {
 
@@ -40,7 +44,9 @@ Fn<void()> WithPaidSendUndo(
 		|| options.stakeNanoTon) {
 		return send;
 	}
-	if ((details.messages < kMinMessages && details.stars < kMinStars)
+	// AyuGram: the undo delay would use up the ghost scheduling delay.
+	if (AyuSettings::ghost(session).isUseScheduledMessages()
+		|| (details.messages < kMinMessages && details.stars < kMinStars)
 		|| CreditsAmount(details.stars) > session->credits().balance()
 		|| !session->local().isPeerTrustedPayForMessage(
 			peer->id,

@@ -218,6 +218,16 @@ QImage addPadding(const QImage &original) {
 	return paddedImage;
 }
 
+std::shared_ptr<Ui::ChatStyle> makeWindowChatStyle(
+		not_null<Window::SessionController*> controller) {
+	// The window's own style has its colors changed in the plain chat mode.
+	const auto theme = controller->chatStyleTheme();
+	const auto palette = theme ? theme->palette() : nullptr;
+	return std::make_shared<Ui::ChatStyle>(palette
+		? not_null<const style::palette*>(palette)
+		: style::main_palette::get());
+}
+
 QColor makeDefaultBackgroundColor() {
 	if (Window::Theme::IsNightMode()) {
 		return st::boxBg->c.lighter(175);
@@ -606,7 +616,7 @@ std::shared_ptr<Ui::ChatStyle> BuildShotChatStyle(
 	if (hasSavedTheme && persistedPalette) {
 		return std::make_shared<Ui::ChatStyle>(persistedPalette.get());
 	}
-	return std::make_shared<Ui::ChatStyle>(controller->chatStyle());
+	return makeWindowChatStyle(controller);
 }
 
 template <typename ResolveMessage>
@@ -638,12 +648,13 @@ void ShowMessageShotBox(
 			clearSelected();
 		}
 	}, raw->lifetime());
-	Ui::show(std::move(box));
+	controller->show(std::move(box));
 }
 
 template <typename Widget, typename GetIds>
 void WrapperImpl(
 		not_null<Widget*> widget,
+		not_null<Window::SessionController*> controller,
 		GetIds getIds,
 		Fn<void()> clearSelected) {
 	const auto items = getIds(widget);
@@ -652,11 +663,6 @@ void WrapperImpl(
 	}
 
 	const auto session = &widget->session();
-	const auto controller = widget->session().tryResolveWindow();
-	if (!controller) {
-		return;
-	}
-
 	ShowMessageShotBox(
 		[=](const auto item) { return session->data().message(item); },
 		controller,
@@ -671,24 +677,29 @@ void Wrapper(
 		Fn<void()> clearSelected) {
 	WrapperImpl(
 		widget,
+		widget->controller(),
 		[](const auto widget) { return widget->getSelectedIds(); },
 		std::move(clearSelected));
 }
 
 void Wrapper(
 		not_null<HistoryInner*> widget,
+		not_null<Window::SessionController*> controller,
 		Fn<void()> clearSelected) {
 	WrapperImpl(
 		widget,
+		controller,
 		[](const auto widget) { return widget->getSelectedItems(); },
 		std::move(clearSelected));
 }
 
 void Wrapper(
 		not_null<MessageHistory::InnerWidget*> widget,
+		not_null<Window::SessionController*> controller,
 		Fn<void()> clearSelected) {
 	WrapperImpl(
 		widget,
+		controller,
 		[](const auto widget) { return widget->getSelectedIds(); },
 		std::move(clearSelected));
 }

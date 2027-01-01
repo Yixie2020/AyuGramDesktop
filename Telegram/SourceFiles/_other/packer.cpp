@@ -750,7 +750,7 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_MACOS
 	const auto executable = V2Channel
 		? files.indexOf(
-			QFileInfo(remove + "Telegram.app/Contents/MacOS/Telegram"))
+			QFileInfo(remove + "AyuGram.app/Contents/MacOS/AyuGram"))
 		: -1;
 	if (targetarmac && executable >= 0) {
 		// This path aligns ARM64 code to 4 bytes when packed first.

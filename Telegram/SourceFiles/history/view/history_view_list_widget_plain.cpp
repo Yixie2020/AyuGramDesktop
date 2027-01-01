@@ -178,12 +178,18 @@ bool ListWidget::continuePlainRun(
 	const auto inTime = !next->data()->isPost()
 		&& (std::abs(minute - run.lastMinute) < kPlainRunBreakMinutes)
 		&& (std::abs(minute - run.startMinute) < kPlainRunLimitMinutes);
+	// AyuGram: only a name line shows the deleted and burnt marks.
+	const auto marked = [](not_null<const Element*> view) {
+		return view->data()->isDeleted() || view->data()->isBurnt();
+	};
 	const auto result = attached
 		&& (previous->hasOutLayout() == out)
 		&& (out
 			|| (inTime
 				&& !previous->hasPlainReply()
-				&& !next->hasPlainReply()));
+				&& !next->hasPlainReply()
+				&& !marked(previous)
+				&& !marked(next)));
 	if (!result) {
 		run.startMinute = minute;
 	}

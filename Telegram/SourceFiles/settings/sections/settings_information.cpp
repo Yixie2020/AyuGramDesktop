@@ -237,14 +237,12 @@ ComposedBadge::ComposedBadge(
 		const auto exteraGap = exteraWidth
 			? st::infoVerifiedCheckPosition.x()
 			: 0;
-		const auto muteGap = showMute ? skip : 0;
+		const auto badgesWidth = premiumWidth + exteraGap + exteraWidth;
+		const auto muteLeft = badgesWidth + (badgesWidth ? skip : 0);
 		const auto minWidth = unreadWidth
-			+ premiumWidth
-			+ exteraGap
-			+ exteraWidth
-			+ muteGap
-			+ (showMute ? mute->width() : 0)
-			+ skip;
+			+ (showMute ? muteLeft : badgesWidth)
+			+ skip
+			+ (showMute ? mute->width() : 0);
 		const auto maxTextWidth = buttonSize.width()
 			- minWidth
 			- st.padding.right();
@@ -256,9 +254,7 @@ ComposedBadge::ComposedBadge(
 			buttonSize.height());
 
 		mute->setVisible(showMute);
-		mute->moveToLeft(
-			premiumWidth + exteraGap + exteraWidth + muteGap,
-			(height() - mute->height()) / 2);
+		mute->moveToLeft(muteLeft, (height() - mute->height()) / 2);
 		_badge.move(
 			0,
 			st.padding.top(),

@@ -37,11 +37,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_helpers.h"
 #include "styles/style_menu_icons.h"
 
+#include <QtGui/QPainter>
+
 // AyuGram includes
 #include "history/view/media/history_view_media.h"
 #include "ui/chat/message_bubble.h"
 
-#include <QtGui/QPainter>
 
 namespace HistoryView {
 namespace {

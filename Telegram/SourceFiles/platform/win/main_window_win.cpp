@@ -38,13 +38,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <windows.ui.viewmanagement.h>
 #include <UIViewSettingsInterop.h>
 
-
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 #include "ayu/ui/ayu_logo.h"
 #include "platform/win/windows_app_user_model_id.h"
 #include <QtCore/QDir>
 #include <propkey.h>
+#include <propsys.h>
 #include <propvarutil.h>
 
 

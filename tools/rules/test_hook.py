@@ -567,7 +567,7 @@ class StagedHook(unittest.TestCase):
         self.assertIn("a.cpp:1: warning: Qt::ImhDate", why)
         self.assertIn("a.cpp:2: warning: Qt::ImhTime", why)
         self.assertIn("Qt::ImhDigitsOnly", why)
-        self.assertIn(".agents/shared/input-method-hints.md", why)
+        self.assertIn("AGENTS.md", why)
 
     def test_input_hints_ignore_old_code_and_mentions(self):
         old = "auto date = Qt::ImhDate;\n"

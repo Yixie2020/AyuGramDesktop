@@ -143,10 +143,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_layers.h" // st::boxLabel
 #include "styles/style_window.h"
 
+#include <QtWidgets/QApplication>
+
 // AyuGram includes
 #include "ayu/ayu_settings.h"
 
-#include <QtWidgets/QApplication>
 
 namespace Window {
 namespace {
@@ -850,9 +851,14 @@ void SessionNavigation::showPeerByLinkResolved(
 		peer->owner().stories().resolve(id, crl::guard(this, [=] {
 			if (peer->owner().stories().lookup(id)) {
 				const auto controller = parentController();
-				Media::Stories::ConfirmLinkView(controller, peer, [=] {
+				const auto view = [=] {
 					controller->openPeerStory(peer, id.story, context);
-				});
+				};
+				if (AyuSettings::ghost(_session).sendReadStories()) {
+					Media::Stories::ConfirmLinkView(controller, peer, view);
+				} else {
+					view();
+				}
 			} else {
 				showToast(tr::lng_stories_link_invalid(tr::now));
 			}

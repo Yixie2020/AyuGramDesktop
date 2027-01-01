@@ -14,10 +14,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_common_session.h"
 #include "ui/ui_utility.h"
 
+#include <QtCore/QCoreApplication>
+
 // AyuGram includes
 #include "ayu/ui/settings/settings_main.h"
 
-#include <QtCore/QCoreApplication>
 
 namespace Info {
 namespace Settings {

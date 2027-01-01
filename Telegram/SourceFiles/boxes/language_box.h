@@ -23,7 +23,6 @@ struct TranslationControls {
 	QPointer<Ui::RpWidget> showButton;
 	QPointer<Ui::RpWidget> translateChats;
 	QPointer<Ui::RpWidget> skipLanguages;
-	QPointer<Ui::RpWidget> platform;
 
 	void checkHighlight(not_null<Window::Controller*> window) const;
 };

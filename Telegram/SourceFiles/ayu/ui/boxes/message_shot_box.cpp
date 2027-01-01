@@ -74,7 +74,8 @@ void MessageShotBox::setupContent() {
 		} else {
 			shotSettings.clearTheme();
 			AyuFeatures::MessageShot::setPersistedBackground(std::nullopt);
-			_config.st = std::make_shared<Ui::ChatStyle>(_config.controller->chatStyle());
+			_config.st = AyuFeatures::MessageShot::makeWindowChatStyle(
+				_config.controller);
 		}
 	}
 
@@ -320,7 +321,9 @@ void MessageShotBox::setupContent() {
 			AyuFeatures::MessageShot::setChoosingTheme(false);
 		}, content->lifetime());
 
-		Ui::show(std::move(box), Ui::LayerOption::KeepOther);
+		_config.controller->show(
+			std::move(box),
+			Ui::LayerOption::KeepOther);
 	});
 
 	const auto addToggle = [&](

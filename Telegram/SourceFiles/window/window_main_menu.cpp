@@ -862,18 +862,18 @@ void MainMenu::setupMenu() {
 			controller->window().hideSettingsAndLayer();
 			Wallet::ShowWallet(session);
 		});
-		const auto showNews = [=](Qt::KeyboardModifiers modifiers) {
-			controller->window().hideSettingsAndLayer();
-			if (!(modifiers & Qt::ControlModifier)) {
-				controller->openNews();
-			} else if (Api::NewsAvailable(session)) {
-				controller->showInNewWindow(Window::SeparateId(
-					Window::SeparateType::News,
-					session));
-			}
-			controller->removeLayerBlackout();
-		};
 		if (settings.showNewsInDrawer()) {
+			const auto showNews = [=](Qt::KeyboardModifiers modifiers) {
+				controller->window().hideSettingsAndLayer();
+				if (!(modifiers & Qt::ControlModifier)) {
+					controller->openNews();
+				} else if (Api::NewsAvailable(session)) {
+					controller->showInNewWindow(Window::SeparateId(
+						Window::SeparateType::News,
+						session));
+				}
+				controller->removeLayerBlackout();
+			};
 			const auto news = addBadgedAction(
 				tr::lng_menu_news(),
 				{ &st::menuIconNews },

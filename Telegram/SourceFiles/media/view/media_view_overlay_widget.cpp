@@ -9441,7 +9441,6 @@ Window::SessionController *OverlayWidget::findWindow(bool switchTo) const {
 // #TODO unite and check
 void OverlayWidget::clearBeforeHide() {
 	AyuState::disableGhostModeOnStoryClose(_storiesSession);
-	_retireProtectedWindow = false;
 	if (base::take(_retireProtectedWindow)) {
 		_screenshotProtected = true;
 	}

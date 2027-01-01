@@ -762,7 +762,6 @@ void UserpicButton::paintUserpicFrame(QPainter &p, QPoint photoPosition) {
 		if (ayuOverride) {
 			AyuUserpic::ApplyFrameRounding(
 				request,
-				_roundingCorners,
 				_ellipseMask,
 				size);
 		} else if (_shape == PeerUserpicShape::Monoforum) {

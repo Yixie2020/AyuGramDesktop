@@ -25,6 +25,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 // AyuGram includes
 #include "ayu/ayu_settings.h"
+#include "data/data_user.h"
 
 
 namespace Api {
@@ -244,7 +245,7 @@ bool NewsAvailable(not_null<Main::Session*> session) {
 		u"news_feed"_q,
 		u"enabled"_q);
 	return (value == u"premium"_q)
-		? session->premium()
+		? bool(session->user()->flags() & UserDataFlag::Premium)
 		: (value != u"disabled"_q);
 }
 
@@ -252,7 +253,7 @@ rpl::producer<bool> NewsAvailableValue(not_null<Main::Session*> session) {
 	const auto weak = base::make_weak(session);
 	return rpl::merge(
 		session->appConfig().value(),
-		Data::AmPremiumValue(session) | rpl::to_empty
+		Data::PeerPremiumValue(session->user()) | rpl::to_empty
 	) | rpl::take_while([=] {
 		return weak != nullptr;
 	}) | rpl::map([=] {
@@ -550,7 +551,8 @@ void NewsReadMark::apply(const MTPDupdateReadFeed &data) {
 void NewsReadMark::read(
 		Data::MessagePosition till,
 		const base::flat_set<PeerId> &channels) {
-	if (!till.fullId.peer
+	if (!AyuSettings::ghost(_session).sendReadMessages()
+		|| !till.fullId.peer
 		|| !IsServerMsgId(till.fullId.msg)
 		|| till.date <= 0
 		|| !NewsFeedBefore(issuedTill(), till)) {

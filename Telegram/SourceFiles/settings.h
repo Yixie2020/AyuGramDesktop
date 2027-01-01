@@ -74,7 +74,6 @@ DeclareSetting(bool, Restarting);
 DeclareSetting(bool, RestartingToSettings);
 DeclareSetting(int32, LastUpdateCheck);
 DeclareReadSetting(bool, ManyInstance);
-DeclareSetting(bool, Ghost);
 
 DeclareSetting(QByteArray, LocalSalt);
 DeclareSetting(int, ScreenScale);

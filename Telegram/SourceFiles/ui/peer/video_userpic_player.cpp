@@ -80,7 +80,6 @@ QImage VideoUserpicPlayer::frame(
 	if (ayuOverride) {
 		AyuUserpic::ApplyFrameRounding(
 			request,
-			_roundingCorners,
 			_ellipseMask,
 			size);
 	} else if (broadcast) {

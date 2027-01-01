@@ -3019,10 +3019,18 @@ void SendFilesBox::send(
 		_list.files,
 		int64(0),
 		[](int64 sum, const auto &file) { return sum + file.size; });
-	applyGhostScheduling(
-		&_show->session(),
-		options,
-		getScheduleTime(sumSize));
+	const auto &ephemeralMessages = _show->session().ephemeralMessages();
+	const auto privateFile = (_list.files.size() == 1)
+		&& (ephemeralMessages.isEphemeralBotReply(_replyTo.messageId)
+			|| IsEphemeralCommandFileCaption(
+				_toPeer->owner().history(_toPeer),
+				fieldText()));
+	if (!privateFile) {
+		applyGhostScheduling(
+			&_show->session(),
+			options,
+			getScheduleTime(sumSize));
+	}
 
 	if (options.scheduled
 		&& ranges::any_of(_list.files, &Ui::PreparedFile::ttlSeconds)) {

@@ -12,7 +12,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "boxes/compose_ai_box.h"
 #include "boxes/compose_ai_box_chat_style.h"
-#include "data/data_peer_values.h"
 #include "data/data_premium_limits.h"
 #include "history/view/controls/history_view_compose_ai_tooltip.h"
 #include "lang/lang_keys.h"
@@ -28,6 +27,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/themes/window_theme.h"
 
 #include "styles/palette.h"
+
+// AyuGram includes
+#include "ayu/ayu_settings.h"
+#include "chat_helpers/message_field.h"
+#include "data/data_user.h"
+
 
 namespace HistoryView::Controls {
 namespace {
@@ -82,7 +87,11 @@ void ComposeAiRewrite::setPeer(PeerData *peer) {
 	}
 	rpl::combine(
 		_session->api().aiComposeStyles().value(peer),
-		Data::AmPremiumValue(_session)
+		_session->user()->flagsValue(
+		) | rpl::map([](const UserData::Flags::Change &change) {
+			// AyuGram: local premium doesn't work for server-side styles.
+			return bool(change.value & UserDataFlag::Premium);
+		}) | rpl::distinct_until_changed()
 	) | rpl::on_next([=](
 			const std::optional<Data::AiComposeStyle> &style,
 			bool premium) {
@@ -117,7 +126,7 @@ bool ComposeAiRewrite::intercept(ComposeAiRewriteRequest &&request) {
 	} else if (_appliedFromEditor
 		|| request.options.skipAiRewrite
 		|| !_peer
-		|| !_session->premium()
+		|| !_styled
 		|| !_eligible()
 		|| !RewritableText(request.text.text)) {
 		return false;
@@ -241,11 +250,12 @@ SendMenu::AiComposeState ComposeAiRewrite::menuState() const {
 	using AiState = SendMenu::AiComposeState;
 	if (!_peer
 		|| _field->isHidden()
-		|| !_menuEligible()
-		|| !Ui::CanComposeWithAi(_session, _field)) {
+		|| !_menuEligible()) {
 		return AiState::None;
-	} else if (_styled) {
+	} else if (_styled && HasSendText(_field)) {
 		return AiState::AutoRewrite;
+	} else if (!Ui::CanComposeWithAi(_session, _field)) {
+		return AiState::None;
 	}
 	const auto limit = Data::PremiumLimits(_session).messageLengthCurrent();
 	return (_field->getLastText().size() <= limit)
@@ -288,14 +298,18 @@ void ComposeAiRewrite::turnOffStyle(not_null<QWidget*> tooltipParent) {
 			if (!current || (_peer != peer) || _button->isHidden()) {
 				return;
 			}
+			auto text = tr::lng_ai_compose_auto_rewrite_off(
+				tr::now,
+				tr::bold);
+			const auto &settings = AyuSettings::getInstance();
+			if (settings.showAiEditorButtonInMessageField()) {
+				text.append('\n').append(
+					tr::lng_ai_compose_auto_rewrite_off_about(tr::now));
+			}
 			_tooltip = ShowComposeTooltip(
 				tooltipParent,
 				_button,
-				tr::lng_ai_compose_auto_rewrite_off(
-					tr::now,
-					tr::bold
-				).append('\n').append(
-					tr::lng_ai_compose_auto_rewrite_off_about(tr::now)));
+				std::move(text));
 		}),
 		crl::guard(this, [=](const MTP::Error &error, bool current) {
 			if (current && (_peer == peer)) {

@@ -510,12 +510,12 @@ Button *AddExperimentalHeader(
 
 PreviewRow SetupExperimental(
 		not_null<Window::Controller*> window,
+		not_null<Window::SessionController*> controller,
 		not_null<Ui::VerticalLayout*> container,
 		rpl::producer<> reloadOptionsRequests,
 		rpl::producer<QString> query,
 		Fn<void(const QString&, not_null<QWidget*>)> highlight,
 		QString previewId = {}) {
-	const auto controller = window->sessionController();
 	const auto reset = previewId.isEmpty()
 		? AddExperimentalHeader(container, rpl::duplicate(query))
 		: nullptr;
@@ -713,6 +713,7 @@ PreviewRow Experimental::BuildPreview(
 	}
 	return SetupExperimental(
 		&controller->window(),
+		controller,
 		container,
 		rpl::never<>(),
 		rpl::single(QString()),
@@ -798,6 +799,7 @@ void Experimental::setupContent() {
 
 	SetupExperimental(
 		&controller()->window(),
+		controller(),
 		content,
 		_reloadOptionsRequests.events(),
 		_query.value(),

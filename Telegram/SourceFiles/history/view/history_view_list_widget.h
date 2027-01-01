@@ -1224,8 +1224,8 @@ private:
 	Qt::CursorShape _cursor = style::cur_default;
 
 	bool _isChatWide = false;
-	bool _wasForceClickPreview = false;
 	bool _bubblelessIncoming = false;
+	bool _wasForceClickPreview = false;
 	bool _refreshingViewer = false;
 	bool _firstContentShown = false;
 	bool _showFinished = false;
