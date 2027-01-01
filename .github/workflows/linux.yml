@@ -104,6 +104,9 @@ jobs:
             -D DESKTOP_APP_ENABLE_LTO=OFF \
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            -D CMAKE_INSTALL_PREFIX=/usr \
+            -D CMAKE_INSTALL_BINDIR=bin \
+            -D CMAKE_INSTALL_LIBEXECDIR=bin \
             2>&1 | tee build_output.txt || EXITCODE=$?
           if [ "$EXITCODE" -ne 0 ]; then
             echo "=== Build failed (exit $EXITCODE), last 120 lines ==="
@@ -142,13 +145,21 @@ jobs:
           cp -p "${OUT_DIR}/AyuGram" "$STAGE/AyuGram"
           strip "$STAGE/AyuGram"
 
-          if [ -f "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" ]; then
-            mkdir -p "$STAGE/TelegramHelpers"
-            # Do not re-strip: CMake already strips outside Debug before pinning its SHA-256 into AyuGram.
-            cp -p "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" "$STAGE/TelegramHelpers/TelegramWidgetHelper"
-          else
-            echo "WARNING: ${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper not found"
+          HELPER_SUBDIR=""
+          for candidate in TelegramDesktop TelegramHelpers; do
+            if [ -f "${OUT_DIR}/${candidate}/TelegramWidgetHelper" ]; then
+              HELPER_SUBDIR="$candidate"
+              break
+            fi
+          done
+          if [ -z "$HELPER_SUBDIR" ]; then
+            echo "ERROR: TelegramWidgetHelper not found under ${OUT_DIR}/TelegramDesktop or ${OUT_DIR}/TelegramHelpers"
+            find out -name TelegramWidgetHelper 2>/dev/null || true
+            exit 1
           fi
+          mkdir -p "$STAGE/${HELPER_SUBDIR}"
+          # Do not re-strip: CMake may already strip outside Debug before pinning its SHA-256 into AyuGram.
+          cp -p "${OUT_DIR}/${HELPER_SUBDIR}/TelegramWidgetHelper" "$STAGE/${HELPER_SUBDIR}/TelegramWidgetHelper"
 
           if [ -f "${OUT_DIR}/Updater" ]; then
             cp -p "${OUT_DIR}/Updater" "$STAGE/Updater"
@@ -156,14 +167,12 @@ jobs:
           fi
 
           echo "=== Packaged files ==="
-          ls -lh "$STAGE" "$STAGE/TelegramHelpers" 2>/dev/null || ls -lh "$STAGE"
+          ls -lh "$STAGE" "$STAGE/${HELPER_SUBDIR}"
           echo "=== ELF check ==="
           file "$STAGE/AyuGram"
           file "$STAGE/AyuGram" | grep -F "$EXPECTED_ELF"
-          if [ -f "$STAGE/TelegramHelpers/TelegramWidgetHelper" ]; then
-            file "$STAGE/TelegramHelpers/TelegramWidgetHelper"
-            file "$STAGE/TelegramHelpers/TelegramWidgetHelper" | grep -F "$EXPECTED_ELF"
-          fi
+          file "$STAGE/${HELPER_SUBDIR}/TelegramWidgetHelper"
+          file "$STAGE/${HELPER_SUBDIR}/TelegramWidgetHelper" | grep -F "$EXPECTED_ELF"
           echo "=== Shared library dependencies ==="
           ldd "$STAGE/AyuGram" || true
           echo "=== Version string check (7.6.0) ==="
@@ -185,7 +194,7 @@ jobs:
   build-arm64:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 360
-    if: (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && (inputs.arch == '' || inputs.arch == 'both' || inputs.arch == 'arm64'))
+    if: github.event_name == 'push' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'workflow_dispatch' && (inputs.arch == '' || inputs.arch == 'both' || inputs.arch == 'arm64'))
     env:
       ARCH: arm64
       EXPECTED_ELF: "ARM aarch64"
@@ -264,6 +273,9 @@ jobs:
             -D DESKTOP_APP_ENABLE_LTO=OFF \
             -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON \
             -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF \
+            -D CMAKE_INSTALL_PREFIX=/usr \
+            -D CMAKE_INSTALL_BINDIR=bin \
+            -D CMAKE_INSTALL_LIBEXECDIR=bin \
             2>&1 | tee build_output.txt || EXITCODE=$?
           if [ "$EXITCODE" -ne 0 ]; then
             echo "=== Build failed (exit $EXITCODE), last 120 lines ==="
@@ -302,13 +314,21 @@ jobs:
           cp -p "${OUT_DIR}/AyuGram" "$STAGE/AyuGram"
           strip "$STAGE/AyuGram"
 
-          if [ -f "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" ]; then
-            mkdir -p "$STAGE/TelegramHelpers"
-            # Do not re-strip: CMake already strips outside Debug before pinning its SHA-256 into AyuGram.
-            cp -p "${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper" "$STAGE/TelegramHelpers/TelegramWidgetHelper"
-          else
-            echo "WARNING: ${OUT_DIR}/TelegramHelpers/TelegramWidgetHelper not found"
+          HELPER_SUBDIR=""
+          for candidate in TelegramDesktop TelegramHelpers; do
+            if [ -f "${OUT_DIR}/${candidate}/TelegramWidgetHelper" ]; then
+              HELPER_SUBDIR="$candidate"
+              break
+            fi
+          done
+          if [ -z "$HELPER_SUBDIR" ]; then
+            echo "ERROR: TelegramWidgetHelper not found under ${OUT_DIR}/TelegramDesktop or ${OUT_DIR}/TelegramHelpers"
+            find out -name TelegramWidgetHelper 2>/dev/null || true
+            exit 1
           fi
+          mkdir -p "$STAGE/${HELPER_SUBDIR}"
+          # Do not re-strip: CMake may already strip outside Debug before pinning its SHA-256 into AyuGram.
+          cp -p "${OUT_DIR}/${HELPER_SUBDIR}/TelegramWidgetHelper" "$STAGE/${HELPER_SUBDIR}/TelegramWidgetHelper"
 
           if [ -f "${OUT_DIR}/Updater" ]; then
             cp -p "${OUT_DIR}/Updater" "$STAGE/Updater"
@@ -316,14 +336,12 @@ jobs:
           fi
 
           echo "=== Packaged files ==="
-          ls -lh "$STAGE" "$STAGE/TelegramHelpers" 2>/dev/null || ls -lh "$STAGE"
+          ls -lh "$STAGE" "$STAGE/${HELPER_SUBDIR}"
           echo "=== ELF check ==="
           file "$STAGE/AyuGram"
           file "$STAGE/AyuGram" | grep -F "$EXPECTED_ELF"
-          if [ -f "$STAGE/TelegramHelpers/TelegramWidgetHelper" ]; then
-            file "$STAGE/TelegramHelpers/TelegramWidgetHelper"
-            file "$STAGE/TelegramHelpers/TelegramWidgetHelper" | grep -F "$EXPECTED_ELF"
-          fi
+          file "$STAGE/${HELPER_SUBDIR}/TelegramWidgetHelper"
+          file "$STAGE/${HELPER_SUBDIR}/TelegramWidgetHelper" | grep -F "$EXPECTED_ELF"
           echo "=== Shared library dependencies ==="
           ldd "$STAGE/AyuGram" || true
           echo "=== Version string check (7.6.0) ==="
